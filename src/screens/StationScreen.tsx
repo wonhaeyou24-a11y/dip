@@ -322,6 +322,31 @@ export function StationScreen() {
             전차 {prRebound.label} 반발경도 {prRebound.values.length}개 — 같은 값이면 그대로 두고, 달라진 칸만 고쳐 쓰세요.
           </p>
         )}
+        <div className="rows" style={{ marginBottom: 8 }}>
+          <div className="row">
+            <span className="row-label">타격방향</span>
+            <select
+              value={st.reboundAngle ?? 0}
+              onChange={(e) => save({ reboundAngle: Number(e.target.value) })}
+            >
+              <option value={0}>수평 (0°)</option>
+              <option value={-45}>아래쪽 45° (-45°)</option>
+              <option value={-90}>아래쪽 수직 (-90°)</option>
+              <option value={45}>위쪽 45° (+45°)</option>
+              <option value={90}>위쪽 수직 (+90°)</option>
+            </select>
+          </div>
+          <div className="row">
+            <span className="row-label">암석 단위중량</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              placeholder="25 (kN/㎥)"
+              value={st.rockDensity ?? ''}
+              onChange={(e) => save({ rockDensity: e.target.value === '' ? undefined : Number(e.target.value) })}
+            />
+          </div>
+        </div>
         <MultiValueInput
           priorValues={prRebound?.values}
           count={20}

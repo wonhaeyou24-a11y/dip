@@ -130,6 +130,10 @@ export interface Station {
   surveyedAt: number;
   /** 반발경도 R 값 (최대 20개) */
   reboundValues?: number[];
+  /** 반발경도 타격방향(°): 0 수평, -45·-90 아래쪽, 45·90 위쪽 (데스크 암반 강도 보정에 쓴다) */
+  reboundAngle?: number;
+  /** 암석의 단위중량(밀도, kN/㎥) — 비우면 데스크가 25 로 계산 */
+  rockDensity?: number;
   /** 사이트에서 잰 불연속면 극점 전체 (경사/경사방향) — 평사투영에서 Set 으로 묶는다 */
   poles?: PoleRecord[];
   /** 이 측점(구간)의 사면 경사·경사방향 — 평사투영해석에 쓴다 (없으면 시설물 분석값) */
@@ -159,6 +163,10 @@ export interface SoilPoint {
   surveyedAt: number;
   /** 토양경도 값 (최대 10개) */
   hardnessValues?: number[];
+  /** 지반종류 (토양경도 분류에 쓴다) */
+  soilType?: string;
+  /** 진행성 여부 */
+  progress?: '비진행성' | '진행성';
   note?: string;
   createdAt: number;
   updatedAt: number;

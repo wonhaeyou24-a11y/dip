@@ -147,6 +147,21 @@ export function SoilScreen() {
             {cmp && cmp.state === 'changed' && ` — 전차와 다른 값 ${cmp.changed}개 (노란 칸)`}
           </p>
         )}
+        <div className="rows" style={{ marginBottom: 8 }}>
+          <div className="row">
+            <span className="row-label">지반종류</span>
+            <select value={sp.soilType ?? '실트질모래'} onChange={(e) => save({ soilType: e.target.value })}>
+              {['실트질모래', '모래질실트', '모래', '기타(실트·점토 등)'].map((t) => (<option key={t} value={t}>{t}</option>))}
+            </select>
+          </div>
+          <div className="row">
+            <span className="row-label">진행성</span>
+            <select value={sp.progress ?? '비진행성'} onChange={(e) => save({ progress: e.target.value as '비진행성' | '진행성' })}>
+              <option value="비진행성">비진행성</option>
+              <option value="진행성">진행성</option>
+            </select>
+          </div>
+        </div>
         <MultiValueInput
           priorValues={pr?.values}
           count={10}
