@@ -292,15 +292,18 @@ export function StationScreen() {
             <span className="row-inline">
               {(['x', 'y', 'z'] as const).map((k) => (
                 <input
-                  key={`${k}-${st.blockSize?.[k] ?? ''}`}
+                  key={`${k}-${st.blockSize?.[k] || ''}`}
                   className="w-xs"
                   type="number"
                   inputMode="decimal"
                   placeholder={prSite?.blockSize ? String(prSite.blockSize[k]) : k}
-                  defaultValue={st.blockSize?.[k] ?? ''}
+                  defaultValue={st.blockSize?.[k] || ''}
                   onBlur={(e) => {
+                    // 입력한 칸만 바꾼다 — 안 쓴 칸은 0 이 아니라 빈칸으로 남는다 (빈칸=미입력, 0 은 저장하지 않음)
                     const cur = st.blockSize ?? { x: 0, y: 0, z: 0 };
-                    save({ blockSize: { ...cur, [k]: num(e.target.value) ?? 0 } });
+                    const v = num(e.target.value);
+                    const next = { ...cur, [k]: v && v > 0 ? v : 0 };
+                    save({ blockSize: next.x || next.y || next.z ? next : undefined });
                   }}
                 />
               ))}

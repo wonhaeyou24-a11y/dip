@@ -715,7 +715,10 @@ details > summary::-webkit-details-marker {
   font-size: 11px;
   color: var(--text-2);
 }
-.photo-cap .link-danger {
+.photo-cap button.link-danger {
+  min-height: 28px;
+  border-radius: 8px;
+  line-height: 1.2;
   font-size: 11px;
   padding: 2px 4px;
 }
