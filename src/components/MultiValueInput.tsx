@@ -48,11 +48,18 @@ export function MultiValueInput({ count, values, onChange, unit = '', priorValue
         </button>
       </div>
 
+      <div className="mvi-progress" aria-label={`${stats.n}/${count} 입력`}>
+        <div className="mvi-bar">
+          <div className="mvi-fill" style={{ width: `${Math.min(100, (stats.n / count) * 100)}%` }} />
+        </div>
+        <span className={stats.n >= count ? 'mvi-done' : 'muted'}>{stats.n >= count ? `✓ ${count}개 모두 입력됨` : `${stats.n}/${count} 입력`}</span>
+      </div>
+
       {hasPrior && (
         <p className="muted prior-line">
           전차 {priorValues!.filter((v) => Number.isFinite(v)).join(', ')}
           <button className="ghost" style={{ marginLeft: 8 }} onClick={copyPrior}>
-            전차와 같음
+            전차 값 모두 넣기
           </button>
         </p>
       )}
@@ -84,6 +91,14 @@ export function MultiValueInput({ count, values, onChange, unit = '', priorValue
               type="number"
               inputMode="decimal"
               className={Number.isFinite(values[i]) && priorValues && Number.isFinite(priorValues[i]) && priorValues[i] !== values[i] ? 'chg' : ''}
+              enterKeyHint={i === count - 1 ? 'done' : 'next'}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                const nx = e.currentTarget.parentElement?.children[i + 1];
+                if (nx instanceof HTMLInputElement) nx.focus();
+                else e.currentTarget.blur();
+              }}
               placeholder={priorValues && Number.isFinite(priorValues[i]) ? String(priorValues[i]) : `${i + 1}`}
               defaultValue={Number.isFinite(values[i]) ? values[i] : ''}
               key={`${i}-${values[i]}`}
@@ -103,9 +118,6 @@ export function MultiValueInput({ count, values, onChange, unit = '', priorValue
             </button>
           )}
         </p>
-      )}
-      {stats.n > 0 && stats.n < count && (
-        <p className="warn">{count}개 중 {stats.n}개 입력됨</p>
       )}
     </div>
   );

@@ -142,7 +142,7 @@ export function MeasureSession({ title, mode, poles = [], sets = [], target, tar
         <>
           {near && near.a < 999 && (
             <p style={{ textAlign: 'center', margin: '8px 0' }}>
-              지금 면은 <strong>SET{near.i + 1}</strong> 에 가장 가깝습니다 ({near.a.toFixed(0)}°)
+              지금 면은 <strong>절리군 {near.i + 1}</strong> 에 가장 가깝습니다 ({near.a.toFixed(0)}°)
             </p>
           )}
           {flash && <p style={{ textAlign: 'center', color: '#0a7d3b' }}>{flash}</p>}

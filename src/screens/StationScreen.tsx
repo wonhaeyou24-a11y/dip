@@ -42,6 +42,7 @@ export function StationScreen() {
   const [gpsBusy, setGpsBusy] = useState(false);
   const [gpsErr, setGpsErr] = useState<string | null>(null);
   const gpsTried = useRef(false);
+  const [step, setStep] = useState<number | null>(null);
 
   const save = (patch: Partial<Station>) => updateStation(sid, patch);
 
@@ -65,6 +66,23 @@ export function StationScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [station]);
 
+  // 처음 열 때: 마지막에 보던 단계, 없으면 첫 미완료 단계. 조사자는 직전에 쓴 이름을 이어 쓴다.
+  useEffect(() => {
+    if (!station || step !== null) return;
+    const saved = Number(sessionStorage.getItem(`dip.step.${sid}`));
+    setStep(saved >= 1 && saved <= 6 ? saved : (stationSteps(station, sets, photoCount).find((x) => !x.done)?.n ?? 1));
+    if (!station.surveyor) {
+      const last = localStorage.getItem('dip.surveyor');
+      if (last) void updateStation(sid, { surveyor: last });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [station]);
+  const go = (n: number) => {
+    setStep(n);
+    sessionStorage.setItem(`dip.step.${sid}`, String(n));
+    window.scrollTo({ top: 0 });
+  };
+
   if (station === undefined) return <p className="muted">불러오는 중…</p>;
   if (station === null) return <p className="muted">측점을 찾을 수 없습니다.</p>;
   const st: Station = station;
@@ -82,49 +100,26 @@ export function StationScreen() {
 
   // ── 진행 상황: 현장에서 하는 순서대로 6단계, 첫 미완료 단계가 "다음에 할 일" ──
   const steps = stationSteps(st, sets, photoCount);
-  const nextStep = steps.find((x) => !x.done);
-  const goStep = (n: number) => document.getElementById(`step-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const cur = step ?? 1;
 
   return (
     <>
       <p className="crumb">{st.siteId}</p>
 
-      <div className="card progress-card">
-        <h2>이 측점 조사 진행 ({steps.filter((x) => x.done).length}/{steps.length})</h2>
-        {nextStep ? (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span>
-              다음에 할 일 <strong style={{ color: '#1f5fd1' }}>{nextStep.n}. {nextStep.label}</strong>
-              <br />
-              <span className="muted">{nextStep.hint}</span>
-            </span>
-            <button className="primary" style={{ width: 'auto', padding: '10px 16px', flex: 'none' }} onClick={() => goStep(nextStep.n)}>
-              가기
-            </button>
-          </div>
-        ) : (
-          <p style={{ marginBottom: 8 }}>
-            <strong style={{ color: '#0a7d3b' }}>이 측점 조사를 마쳤습니다. 측점 목록으로 돌아가 다음 측점을 조사하세요.</strong>
-          </p>
-        )}
-        <div>
-          {steps.map((x) => (
-            <div
-              key={x.n}
-              role="button"
-              tabIndex={0}
-              onClick={() => goStep(x.n)}
-              style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '7px 2px', borderTop: '0.5px solid var(--sep, #ddd)', cursor: 'pointer', fontSize: 14 }}
-            >
-              <strong style={{ color: x.done ? '#0a7d3b' : nextStep?.n === x.n ? '#1f5fd1' : undefined, fontWeight: 600 }}>
-                {x.done ? '✓' : nextStep?.n === x.n ? '▶' : '○'} {x.n}. {x.label}
-              </strong>
-              <span className="muted" style={{ textAlign: 'right', fontSize: 12 }}>{x.done ? x.hint : ''}</span>
-            </div>
-          ))}
-        </div>
+      <div className="step-tabs" role="tablist">
+        {steps.map((x) => (
+          <button key={x.n} role="tab" aria-selected={cur === x.n} className={`step-tab${cur === x.n ? ' cur' : ''}${x.done ? ' done' : ''}`} onClick={() => go(x.n)}>
+            <span className="step-no">{x.done ? '✓' : x.n}</span>
+            <span className="step-lab">{x.label}</span>
+          </button>
+        ))}
       </div>
+      <p className="step-hint">
+        {steps[cur - 1].done ? '✓ ' : ''}
+        {steps[cur - 1].hint}
+      </p>
 
+      {cur === 1 && (
       <div className="card" id="step-1">
         <h2>① 측점 정보·위치</h2>
         <div className="rows">
@@ -179,7 +174,13 @@ export function StationScreen() {
           )}
           <div className="row">
             <span className="row-label">조사자</span>
-            <input defaultValue={st.surveyor} onBlur={(e) => save({ surveyor: e.target.value })} />
+            <input
+              defaultValue={st.surveyor}
+              onBlur={(e) => {
+                localStorage.setItem('dip.surveyor', e.target.value);
+                void save({ surveyor: e.target.value });
+              }}
+            />
           </div>
           <div className="row">
             <span className="row-label">조사일</span>
@@ -190,20 +191,33 @@ export function StationScreen() {
             />
           </div>
         </div>
-        <p className="muted" style={{ marginTop: 8 }}>📍 {gpsBusy ? '위치 측정 중…' : formatGps(st.gps)}</p>
-        {gpsErr && <div className="warn">{gpsErr}</div>}
-        <button className="ghost full" onClick={captureGps} disabled={gpsBusy} style={{ marginTop: 6 }}>
-          {st.gps ? 'GPS 다시 측정' : 'GPS 측정'}
+        <div className={`gps-box${gpsBusy ? ' busy' : gpsErr ? ' bad' : st.gps ? (st.gps.accuracy > 20 ? ' weak' : ' ok') : ''}`}>
+          <strong>
+            {gpsBusy
+              ? '위치 측정 중…'
+              : gpsErr
+                ? '위치를 잡지 못했습니다'
+                : st.gps
+                  ? `${st.gps.accuracy > 20 ? '△ 오차가 큽니다' : '✓ 위치 잡힘'} · ±${Math.round(st.gps.accuracy)}m`
+                  : '아직 위치가 없습니다'}
+          </strong>
+          <span className="muted">{gpsErr ?? (st.gps ? (st.gps.accuracy > 20 ? '하늘이 트인 곳에서 다시 측정하세요. ' : '') + formatGps(st.gps) : '아래 단추로 측정하세요.')}</span>
+        </div>
+        <button className={st.gps && !gpsErr ? 'ghost full' : 'primary'} onClick={captureGps} disabled={gpsBusy} style={{ marginTop: 8 }}>
+          {st.gps ? '다시 측정' : 'GPS 측정'}
         </button>
       </div>
 
-      <SlopeStep station={st} />
+      )}
 
-      <PoleCluster station={st} facility={facility} />
+      {cur === 2 && <SlopeStep station={st} />}
 
+      {cur === 3 && <PoleCluster station={st} facility={facility} />}
+
+      {cur === 4 && (
       <div className="card" id="step-4">
         <h2>④ 절리군별 절리상태 ({sets.length})</h2>
-        {sets.length === 0 && <p className="muted">③에서 [Set 방향을 절리군에 저장]을 누르면 절리군이 만들어집니다.</p>}
+        {sets.length === 0 && <p className="muted">③에서 [절리군으로 저장]을 누르면 절리군이 만들어집니다.</p>}
         <div className="list">
           {sets.map((s) => (
             <div className="list-item" key={s.id}>
@@ -230,7 +244,7 @@ export function StationScreen() {
               <button
                 className="link-danger"
                 onClick={() => {
-                  if (confirm(`"${s.name}" 삭제`)) void deleteSetCascade(s.id);
+                  if (confirm(`절리군 "${s.name}"을(를) 삭제합니다.\n입력한 절리상태와 사진도 함께 지워지며 되돌릴 수 없습니다.`)) void deleteSetCascade(s.id);
                 }}
               >
                 삭제
@@ -253,6 +267,9 @@ export function StationScreen() {
         </details>
       </div>
 
+      )}
+
+      {cur === 5 && (
       <div className="card" id="step-5">
         <h2>⑤ 누수 · 암괴 · 반발경도</h2>
         <div className="rows">
@@ -356,6 +373,9 @@ export function StationScreen() {
         <p className="hint">강도(MPa)는 결과보고에 빈칸으로 출력됩니다 (사무실 기입).</p>
       </div>
 
+      )}
+
+      {cur === 6 && (
       <div className="card" id="step-6">
         <h2>⑥ 조사 사진</h2>
         <PhotoGrid
@@ -366,10 +386,21 @@ export function StationScreen() {
         />
       </div>
 
+      )}
+
       <StickyBar>
-        <button className="primary" onClick={goParent}>
-          측점 목록으로
-        </button>
+        <div className="btn-row">
+          {cur > 1 && <button onClick={() => go(cur - 1)}>‹ 이전</button>}
+          {cur < 6 ? (
+            <button className="primary" onClick={() => go(cur + 1)}>
+              다음 ›
+            </button>
+          ) : (
+            <button className="primary" onClick={goParent}>
+              측점 목록으로
+            </button>
+          )}
+        </div>
       </StickyBar>
     </>
   );

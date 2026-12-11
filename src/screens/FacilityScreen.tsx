@@ -236,7 +236,7 @@ export function FacilityScreen() {
               <button
                 className="link-danger"
                 onClick={() => {
-                  if (confirm(`측점 "${s.siteId}" 및 하위 절리군·사진을 삭제합니다.`)) {
+                  if (confirm(`측점 "${s.siteId}"을(를) 삭제합니다.\n하위 절리군·사진도 함께 지워지며 되돌릴 수 없습니다.`)) {
                     void deleteStationCascade(s.id);
                   }
                 }}
@@ -280,7 +280,7 @@ export function FacilityScreen() {
               <button
                 className="link-danger"
                 onClick={() => {
-                  if (confirm(`토양경도 "${s.pointId}" 및 사진을 삭제합니다.`)) {
+                  if (confirm(`토양경도 "${s.pointId}"을(를) 삭제합니다.\n사진도 함께 지워지며 되돌릴 수 없습니다.`)) {
                     void deleteSoilCascade(s.id);
                   }
                 }}

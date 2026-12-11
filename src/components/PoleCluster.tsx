@@ -117,15 +117,18 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
   return (
     <div className="card" id="step-3">
       <h2>③ 불연속면 측정 · 평사투영 ({poles.length}개)</h2>
-      <p className="muted">현장에서는 Set 을 정하지 말고 면을 모두 재세요. 분류는 [자동 분류]가 합니다.</p>
+      <p className="muted">면을 모두 재세요. 절리군 분류는 [자동 분류]가 합니다.</p>
       <button className="primary" onClick={ov.open}>
         측정 시작 (여러 면을 연속으로)
       </button>
-      <div className="row-inline" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-        <input inputMode="decimal" placeholder="경사" value={dip} onChange={(e) => setDip(e.target.value)} style={{ width: 70 }} />
-        <input inputMode="decimal" placeholder="경사방향" value={dir} onChange={(e) => setDir(e.target.value)} style={{ width: 90 }} />
-        <button onClick={addManual}>직접 추가</button>
-      </div>
+      <details style={{ marginTop: 8 }}>
+        <summary className="muted">숫자로 직접 입력</summary>
+        <div className="row-inline" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+          <input inputMode="decimal" placeholder="경사" value={dip} onChange={(e) => setDip(e.target.value)} style={{ width: 80 }} />
+          <input inputMode="decimal" placeholder="경사방향" value={dir} onChange={(e) => setDir(e.target.value)} style={{ width: 100 }} />
+          <button onClick={addManual}>추가</button>
+        </div>
+      </details>
       {session && (
         <MeasureSession
           title={`${station.siteId} 불연속면 측정`}
@@ -141,8 +144,13 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
 
       {poles.length > 0 && (
         <>
+          <button className="primary" style={{ marginTop: 10 }} onClick={() => auto()}>
+            자동 분류 ({poles.length}개 측정)
+          </button>
+          <details style={{ marginTop: 8 }}>
+          <summary className="muted">분류 설정 (절리군 개수·대상)</summary>
           <div className="row-inline" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-            <label>Set 개수</label>
+            <label>절리군 개수</label>
             <select value={k} onChange={(e) => auto(parseInt(e.target.value, 10))}>
               {[1, 2, 3, 4, 5].map((n) => (
                 <option key={n} value={n}>
@@ -159,13 +167,10 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
                 </option>
               ))}
             </select>
-            <button className="primary" onClick={() => auto()}>
-              자동 분류
-            </button>
           </div>
           {sg && (
             <p className="muted" style={{ marginTop: 6 }}>
-              추천 Set 개수: <strong>{sg.k}개</strong> (군집 품질 {sg.quality.toFixed(2)} — 0.5 이상이면 뚜렷)
+              추천 절리군 개수: <strong>{sg.k}개</strong> (군집 품질 {sg.quality.toFixed(2)} — 0.5 이상이면 뚜렷)
               {sg.k !== k && (
                 <>
                   {' '}
@@ -176,21 +181,25 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
               )}
             </p>
           )}
+          </details>
+          <details style={{ marginTop: 8 }}>
+          <summary className="muted">결과 보기 (평사투영·운동학 검토·분석값)</summary>
           <div dangerouslySetInnerHTML={{ __html: svgPlanar }} style={{ width: '100%', maxWidth: 360, margin: '8px auto' }} />
           {svgTop && <div dangerouslySetInnerHTML={{ __html: svgTop }} style={{ width: '100%', maxWidth: 360, margin: '0 auto' }} />}
 
-          <div className="list">
+          </details>
+          <div className="list" style={{ marginTop: 8 }}>
             {sets.map((s, i) => (
               <div className="list-item" key={i}>
                 <span className="list-main">
-                  <strong style={{ color: COLORS[i % 5] }}>● SET{i + 1}</strong>
+                  <strong style={{ color: COLORS[i % 5] }}>● 절리군 {i + 1}</strong>
                   <span className="muted">
-                    {s.count ? `${pad(s.dip, 2)}/${pad(s.dipDir, 3)} · ${s.count}개${s.fisherK ? ` · K=${s.fisherK.toFixed(0)}` : ''}${s.count < 3 ? ' · 자료 부족' : ''}` : '극점 없음'}
+                    {s.count ? `${pad(s.dip, 2)}/${pad(s.dipDir, 3)} · ${s.count}개${s.fisherK ? ` · K=${s.fisherK.toFixed(0)}` : ''}${s.count < 3 ? ' · 자료 부족' : ''}` : '측정 없음'}
                   </span>
                 </span>
               </div>
             ))}
-            {labels.some((l) => l < 0) && <p className="muted">예외 극점 {labels.filter((l) => l < 0).length}개는 어느 Set 에도 넣지 않았습니다.</p>}
+            {labels.some((l) => l < 0) && <p className="muted">예외 {labels.filter((l) => l < 0).length}개는 어느 절리군에도 넣지 않았습니다.</p>}
           </div>
 
           {k3 ? (
@@ -198,27 +207,27 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
               <strong>운동학적 검토 (참고)</strong>
               <div className="muted">
                 평면파괴: <strong>{LEVEL_TEXT[k3.planar.level]}</strong>
-                {k3.planar.critical.length ? ` — 위험 영역 극점 ${k3.planar.critical.map((i) => '#' + (i + 1)).join(', ')}` : ''}
+                {k3.planar.critical.length ? ` — 위험 영역 측정점 ${k3.planar.critical.map((i) => '#' + (i + 1)).join(', ')}` : ''}
               </div>
               <div className="muted">
                 쐐기파괴: <strong>{LEVEL_TEXT[k3.wedge.level]}</strong>
-                {k3.wedge.critical.length ? ` — 위험 교선 ${k3.wedge.critical.length}개 (서로 다른 Set 극점 ${k3.wedge.total}쌍 중)` : ''}
+                {k3.wedge.critical.length ? ` — 위험 교선 ${k3.wedge.critical.length}개 (서로 다른 절리군 측정점 ${k3.wedge.total}쌍 중)` : ''}
               </div>
               <div className="muted">
                 전도파괴: <strong>{LEVEL_TEXT[k3.toppling.level]}</strong>
-                {k3.toppling.critical.length ? ` — 위험 영역 극점 ${k3.toppling.critical.map((i) => '#' + (i + 1)).join(', ')}` : ''}
+                {k3.toppling.critical.length ? ` — 위험 영역 측정점 ${k3.toppling.critical.map((i) => '#' + (i + 1)).join(', ')}` : ''}
               </div>
-              <p className="muted">허용 방향 편차 평면·전도 20° 기준. "국부적"은 Set 평균은 아니지만 개별 극점·교선이 기준에 들어간 경우입니다.</p>
+              <p className="muted">허용 방향 편차 평면·전도 20° 기준. "국부적"은 절리군 평균은 아니지만 개별 측정점·교선이 기준에 들어간 경우입니다.</p>
             </div>
           ) : (
             <p className="muted">사면 방향(위)과 마찰각(아래 분석값)을 넣으면 평면·쐐기·전도파괴 가능성이 표시됩니다.</p>
           )}
 
           <button className="primary" style={{ marginTop: 8 }} onClick={() => void confirmSets()}>
-            Set 방향을 절리군에 저장
+            절리군으로 저장
           </button>
           <details style={{ marginTop: 8 }}>
-            <summary>측정 목록 (번호·종류·Set·메모)</summary>
+            <summary className="muted">측정 목록 (번호·종류·절리군·메모)</summary>
             {poles.map((p, i) => (
               <div className="list-item" key={i} style={{ flexWrap: 'wrap', gap: 4 }}>
                 <span className="list-main">
@@ -234,7 +243,7 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
                   <option value={-1}>예외</option>
                   {Array.from({ length: k }, (_, n) => (
                     <option key={n} value={n}>
-                      SET{n + 1}
+                      절리군 {n + 1}
                     </option>
                   ))}
                 </select>
@@ -250,7 +259,7 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
             <button
               className="ghost"
               onClick={() => {
-                if (confirm('측정을 모두 지울까요?')) void saveStation({ poles: [], poleLabels: [] });
+                if (confirm(`이 측점의 측정 ${poles.length}개를 모두 지웁니다.\n되돌릴 수 없습니다. 계속할까요?`)) void saveStation({ poles: [], poleLabels: [] });
               }}
             >
               전체 지우기
@@ -259,8 +268,8 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
         </>
       )}
       {facility && (
-        <details style={{ marginTop: 8 }} open={friction === undefined}>
-          <summary>분석값 입력 (시설물 공통)</summary>
+        <details style={{ marginTop: 8 }}>
+          <summary className="muted">분석값 입력 (시설물 공통)</summary>
           <div className="rows">
             {(
               [

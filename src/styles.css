@@ -1139,3 +1139,96 @@ select:focus {
 }
 
 .text-field { box-shadow: none; }
+
+/* ── 측점 화면: 한 번에 한 단계 ── */
+.step-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.step-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 2px 6px;
+  min-height: 62px;
+  background: #fff;
+  border: 1.5px solid var(--field-bd);
+  border-radius: 10px;
+  box-shadow: none;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.step-tab .step-no {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  background: #e8ebf0;
+  color: var(--text-2);
+}
+.step-tab .step-lab {
+  font-size: 10.5px;
+  line-height: 1.15;
+  text-align: center;
+  word-break: keep-all;
+}
+.step-tab.done .step-no {
+  background: var(--good);
+  color: #fff;
+}
+.step-tab.cur {
+  border-color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 10%, #fff);
+  color: var(--text);
+}
+.step-tab.cur .step-no {
+  background: var(--tint);
+  color: #fff;
+}
+.step-hint {
+  margin: 0 2px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.sticky-bar .btn-row > button {
+  flex: 1;
+}
+details > summary {
+  cursor: pointer;
+  padding: 6px 0;
+  min-height: 36px;
+}
+
+.sticky-bar .btn-row { width: 100%; }
+
+details > summary {
+  list-style: none;
+  color: var(--tint);
+  font-weight: 600;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::before {
+  content: '▸ ';
+}
+details[open] > summary::before {
+  content: '▾ ';
+}
+
+/* ── 3단계: 입력 진행·GPS 상태 ── */
+.mvi-progress { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.mvi-bar { flex: 1; height: 8px; border-radius: 4px; background: #e8ebf0; overflow: hidden; }
+.mvi-fill { height: 100%; background: var(--tint); transition: width .2s; }
+.mvi-done { color: var(--good); font-weight: 700; }
+.gps-box { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #f1f3f6; border: 1.5px solid var(--field-bd); font-size: 14px; }
+.gps-box.ok { background: #e8f6ec; border-color: #7cc592; }
+.gps-box.weak { background: #fff4d6; border-color: #e0a100; }
+.gps-box.bad { background: #fdecea; border-color: #e07a70; }
+.gps-box.busy { background: #eaf0ff; border-color: var(--tint); }
