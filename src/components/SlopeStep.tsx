@@ -10,8 +10,8 @@ export function SlopeStep({ station }: { station: Station }) {
     : null;
   return (
     <div className="card" id="step-2">
-      <h2>② 사면 방향 {station.slope ? `· ${pad(station.slope.dip, 2)}/${pad(station.slope.dipDir, 3)}` : ''}</h2>
-      <p className="muted">사면 면에 폰을 대고 재거나 직접 입력하세요. 평사투영해석과 보고서 표의 "비탈면경사방향"에 쓰입니다.</p>
+      <h2>사면 방향 {station.slope ? `· ${pad(station.slope.dip, 2)}/${pad(station.slope.dipDir, 3)}` : ''}</h2>
+      <p className="muted">사면에 폰을 대고 재거나 직접 입력하세요.</p>
       <OrientationField
         value={value}
         onChange={(o) => void updateStation(station.id, { slope: { dip: Math.round(o.dip), dipDir: Math.round(o.dipDirection) % 360 } })}

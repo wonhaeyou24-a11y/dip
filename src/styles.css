@@ -1232,3 +1232,7 @@ details[open] > summary::before {
 .gps-box.weak { background: #fff4d6; border-color: #e0a100; }
 .gps-box.bad { background: #fdecea; border-color: #e07a70; }
 .gps-box.busy { background: #eaf0ff; border-color: var(--tint); }
+
+/* ── 4단계: 색 역할 정리 — 파랑은 누르는 것과 선택, 완료 초록, 경고 주황 ── */
+.app-body h2 { color: var(--text-2); font-weight: 600; }
+.step-hint { font-weight: 600; color: var(--text); }

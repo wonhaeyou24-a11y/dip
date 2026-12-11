@@ -116,7 +116,7 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
 
   return (
     <div className="card" id="step-3">
-      <h2>③ 불연속면 측정 · 평사투영 ({poles.length}개)</h2>
+      <h2>불연속면 측정 ({poles.length}개)</h2>
       <p className="muted">면을 모두 재세요. 절리군 분류는 [자동 분류]가 합니다.</p>
       <button className="primary" onClick={ov.open}>
         측정 시작 (여러 면을 연속으로)
@@ -217,10 +217,10 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
                 전도파괴: <strong>{LEVEL_TEXT[k3.toppling.level]}</strong>
                 {k3.toppling.critical.length ? ` — 위험 영역 측정점 ${k3.toppling.critical.map((i) => '#' + (i + 1)).join(', ')}` : ''}
               </div>
-              <p className="muted">허용 방향 편차 평면·전도 20° 기준. "국부적"은 절리군 평균은 아니지만 개별 측정점·교선이 기준에 들어간 경우입니다.</p>
+              <p className="muted">허용 편차 평면·전도 20°. "국부적"은 절리군 평균은 아니지만 개별 측정점·교선이 기준에 들어간 경우입니다.</p>
             </div>
           ) : (
-            <p className="muted">사면 방향(위)과 마찰각(아래 분석값)을 넣으면 평면·쐐기·전도파괴 가능성이 표시됩니다.</p>
+            <p className="muted">사면 방향과 마찰각을 넣으면 파괴 가능성이 표시됩니다.</p>
           )}
 
           <button className="primary" style={{ marginTop: 8 }} onClick={() => void confirmSets()}>
@@ -284,7 +284,7 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
               </div>
             ))}
           </div>
-          <p className="muted">사면 경사·방향은 측점별 값이 없을 때만 씁니다. 평사투영 해석에는 점착력을 쓰지 않습니다.</p>
+          <p className="muted">측점에 사면 방향이 없을 때만 쓰입니다.</p>
         </details>
       )}
     </div>

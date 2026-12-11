@@ -121,7 +121,7 @@ export function StationScreen() {
 
       {cur === 1 && (
       <div className="card" id="step-1">
-        <h2>① 측점 정보·위치</h2>
+        <h2>측점 정보·위치</h2>
         <div className="rows">
           <div className="row">
             <span className="row-label">Site ID</span>
@@ -216,8 +216,8 @@ export function StationScreen() {
 
       {cur === 4 && (
       <div className="card" id="step-4">
-        <h2>④ 절리군별 절리상태 ({sets.length})</h2>
-        {sets.length === 0 && <p className="muted">③에서 [절리군으로 저장]을 누르면 절리군이 만들어집니다.</p>}
+        <h2>절리군별 절리상태 ({sets.length})</h2>
+        {sets.length === 0 && <p className="muted">3단계에서 [절리군으로 저장]을 누르면 생깁니다.</p>}
         <div className="list">
           {sets.map((s) => (
             <div className="list-item" key={s.id}>
@@ -253,7 +253,7 @@ export function StationScreen() {
           ))}
         </div>
         <details style={{ marginTop: 8 }}>
-          <summary className="muted">고급: 절리군 직접 추가 (측정 없이 방향만 따로 잴 때)</summary>
+          <summary className="muted">고급: 절리군 직접 추가</summary>
           <button
             className="ghost full"
             style={{ marginTop: 6 }}
@@ -271,7 +271,7 @@ export function StationScreen() {
 
       {cur === 5 && (
       <div className="card" id="step-5">
-        <h2>⑤ 누수 · 암괴 · 반발경도</h2>
+        <h2>누수 · 암괴 · 반발경도</h2>
         <div className="rows">
           <div className="row">
             <span className="row-label">누수 상태</span>
@@ -377,7 +377,7 @@ export function StationScreen() {
 
       {cur === 6 && (
       <div className="card" id="step-6">
-        <h2>⑥ 조사 사진</h2>
+        <h2>조사 사진</h2>
         <PhotoGrid
           facilityId={fid}
           ownerType="station"
