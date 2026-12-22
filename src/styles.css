@@ -1239,3 +1239,75 @@ details[open] > summary::before {
 /* ── 4단계: 색 역할 정리 — 파랑은 누르는 것과 선택, 완료 초록, 경고 주황 ── */
 .app-body h2 { color: var(--text-2); font-weight: 600; }
 .step-hint { font-weight: 600; color: var(--text); }
+
+/* ── 측정 목록: 번호·삭제 / 종류·절리군 / 메모 — 좁은 화면에서 글자가 입력칸과 겹치지 않게 줄을 고정 ── */
+.pole-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: 'main del' 'type set' 'memo memo';
+  gap: 8px;
+  padding: 10px 0;
+}
+.pole-row .list-main {
+  grid-area: main;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0;
+}
+.pole-row select:nth-of-type(1) { grid-area: type; }
+.pole-row select:nth-of-type(2) { grid-area: set; }
+.pole-row select,
+.pole-row input { width: 100%; min-width: 0; }
+.pole-row input { grid-area: memo; }
+.pole-row .link-danger { grid-area: del; justify-self: end; }
+
+/* 키보드가 올라왔을 때 입력칸이 아래 고정 단추줄 뒤에 가려지지 않게 */
+body,
+.measure-full {
+  scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom));
+}
+
+/* ── 접힌 영역 머리 줄: 옅은 파랑 띠 + 테두리 + ▶/▼ + 펼치기/접기 — 설명 글(muted)과 확실히 구분 ── */
+details > summary,
+details > summary.muted {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1.5px solid color-mix(in srgb, var(--tint) 40%, #fff);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tint) 9%, #fff);
+  color: var(--tint-press);
+  font-size: 15px;
+  font-weight: 700;
+}
+details > summary::before {
+  content: '▶';
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+details[open] > summary::before {
+  content: '▼';
+}
+details > summary::after {
+  content: '펼치기';
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+}
+details[open] > summary {
+  margin-bottom: 8px;
+}
+details[open] > summary::after {
+  content: '접기';
+  background: #fff;
+  color: var(--tint-press);
+  border: 1px solid color-mix(in srgb, var(--tint) 40%, #fff);
+}

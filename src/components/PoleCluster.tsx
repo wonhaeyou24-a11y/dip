@@ -227,9 +227,9 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
             절리군으로 저장
           </button>
           <details style={{ marginTop: 8 }}>
-            <summary className="muted">측정 목록 (번호·종류·절리군·메모)</summary>
+            <summary className="muted">측정 목록 {poles.length}개 (종류·절리군·메모)</summary>
             {poles.map((p, i) => (
-              <div className="list-item" key={i} style={{ flexWrap: 'wrap', gap: 4 }}>
+              <div className="list-item pole-row" key={i}>
                 <span className="list-main">
                   #{i + 1} {pad(p.dip, 2)}/{pad(p.dipDir, 3)}
                   {p.spread !== undefined && p.spread > 8 ? <span className="tag-prior changed">센서 편차 {p.spread}°</span> : null}
@@ -247,7 +247,7 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
                     </option>
                   ))}
                 </select>
-                <input placeholder="메모" defaultValue={p.note ?? ''} onBlur={(e) => editPole(i, { note: e.target.value })} style={{ width: 110 }} />
+                <input placeholder="메모" defaultValue={p.note ?? ''} onBlur={(e) => editPole(i, { note: e.target.value })} />
                 <button
                   className="link-danger"
                   onClick={() => void saveStation({ poles: poles.filter((_, j) => j !== i), poleLabels: labels.filter((_, j) => j !== i) })}
