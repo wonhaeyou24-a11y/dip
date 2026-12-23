@@ -1,10 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useOverlay } from '../lib/nav';
+import { useMemo, useState } from 'react';
 import {
-  createSet,
-  db,
   updateFacility,
-  updateSet,
   updateStation,
   type DiscontinuityType,
   type Facility,
@@ -14,7 +10,7 @@ import {
 import { LEVEL_TEXT, kinematic3 } from '../lib/kinematic';
 import { clusterPoles, recomputeSets, suggestK } from '../lib/setCluster';
 import { stereoSvg } from '../lib/stereo';
-import { MeasureSession } from './MeasureSession';
+import { saveStationSets } from '../lib/stationSets';
 
 const TYPES: DiscontinuityType[] = ['절리', '층리', '단층', '편리·엽리', '기타'];
 const pad = (n: number, w: number) => String(Math.round(n)).padStart(w, '0');
@@ -28,12 +24,7 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
     return poles.map((_, i) => (l[i] === undefined ? -1 : l[i]));
   }, [station.poleLabels, poles]);
   const sets = useMemo(() => recomputeSets(poles, labels, k), [poles, labels, k]);
-  const [dip, setDip] = useState('');
-  const [dir, setDir] = useState('');
   const [msg, setMsg] = useState('');
-  const ov = useOverlay('measure');
-  const session = ov.isOpen;
-  const wasOpen = useRef(false);
   const [typeFilter, setTypeFilter] = useState<'전체' | DiscontinuityType>('전체');
   const an = facility?.analysis ?? {};
   const slopeDip = station.slope?.dip ?? an.slopeDip;
@@ -42,29 +33,6 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
   const sg = useMemo(() => suggestK(poles.filter((p) => typeFilter === '전체' || (p.type ?? '절리') === typeFilter)), [poles, typeFilter]);
 
   const saveStation = (patch: Partial<Station>) => updateStation(station.id, patch);
-  const appendPole = async (rec: PoleRecord) => {
-    const cur = await db.stations.get(station.id);
-    const ps = cur?.poles ?? [];
-    const ls = cur?.poleLabels ?? [];
-    await updateStation(station.id, { poles: [...ps, rec], poleLabels: [...ps.map((_, i) => ls[i] ?? -1), -1] });
-  };
-  const undoPole = async () => {
-    const cur = await db.stations.get(station.id);
-    const ps = (cur?.poles ?? []).slice(0, -1);
-    await updateStation(station.id, { poles: ps, poleLabels: (cur?.poleLabels ?? []).slice(0, ps.length) });
-  };
-  const addManual = () => {
-    const d = parseFloat(dip);
-    const dd = parseFloat(dir);
-    if (!Number.isFinite(d) || !Number.isFinite(dd) || d < 0 || d > 90 || dd < 0 || dd > 360) {
-      setMsg('경사 0~90, 경사방향 0~360 으로 입력하세요.');
-      return;
-    }
-    setMsg('');
-    void appendPole({ dip: d, dipDir: dd % 360, type: '절리' });
-    setDip('');
-    setDir('');
-  };
   const auto = (kk = k) => {
     const idx = poles.map((_, i) => i).filter((i) => typeFilter === '전체' || (poles[i].type ?? '절리') === typeFilter);
     const r = clusterPoles(idx.map((i) => poles[i]), kk);
@@ -80,31 +48,14 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
   const editPole = (i: number, patch: Partial<PoleRecord>) => void saveStation({ poles: poles.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
 
   const confirmSets = async () => {
-    const existing = await db.sets.where('stationId').equals(station.id).sortBy('order');
-    const usedSets = sets.map((s, i) => ({ s, i })).filter((x) => x.s.count > 0);
-    if (!usedSets.length) return;
-    if (existing.length && !confirm(`이 측점의 절리군 ${existing.length}개 중 앞의 ${Math.min(existing.length, usedSets.length)}개의 방향을 덮어씁니다. 계속할까요?`)) return;
-    for (let n = 0; n < usedSets.length; n++) {
-      const id = existing[n]?.id ?? (await createSet(station.id));
-      const d = Math.round(usedSets[n].s.dip);
-      const dd = Math.round(usedSets[n].s.dipDir) % 360;
-      await updateSet(id, {
-        orientation: { dip: d, dipDirection: dd, strike: (dd + 270) % 360, method: 'manual', declinationApplied: 0, measuredAt: Date.now() },
-      });
-    }
-    setMsg(`절리군 ${usedSets.length}개의 방향을 저장했습니다. 아래 목록에서 절리상태를 입력하세요.`);
+    const n = await saveStationSets(station.id);
+    if (n) setMsg(`절리군 ${n}개의 방향을 저장했습니다. 측점의 [조사] 탭에서 절리상태를 입력하세요.`);
   };
   const setAn = (key: keyof NonNullable<Facility['analysis']>, v: string) => {
     if (!facility) return;
     const n = parseFloat(v);
     void updateFacility(facility.id, { analysis: { ...an, [key]: Number.isFinite(n) ? n : undefined } });
   };
-
-  useEffect(() => {
-    if (wasOpen.current && !session && poles.length >= 2) auto();
-    wasOpen.current = session;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session]);
 
   const used = sets.map((s, i) => ({ s, i })).filter((x) => x.s.count > 0);
   const slopeOk = slopeDip !== undefined && slopeDir !== undefined && friction !== undefined;
@@ -116,30 +67,8 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
 
   return (
     <div className="card" id="step-3">
-      <h2>불연속면 측정 ({poles.length}개)</h2>
-      <p className="muted">면을 모두 재세요. 절리군 분류는 [자동 분류]가 합니다.</p>
-      <button className="primary" onClick={ov.open}>
-        측정 시작 (여러 면을 연속으로)
-      </button>
-      <details style={{ marginTop: 8 }}>
-        <summary className="muted">숫자로 직접 입력</summary>
-        <div className="row-inline" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-          <input inputMode="decimal" placeholder="경사" value={dip} onChange={(e) => setDip(e.target.value)} style={{ width: 80 }} />
-          <input inputMode="decimal" placeholder="경사방향" value={dir} onChange={(e) => setDir(e.target.value)} style={{ width: 100 }} />
-          <button onClick={addManual}>추가</button>
-        </div>
-      </details>
-      {session && (
-        <MeasureSession
-          title={`${station.siteId} 불연속면 측정`}
-          mode="measure"
-          poles={poles}
-          sets={sets}
-          onAdd={(d, dd, spread) => void appendPole({ dip: d, dipDir: dd, type: '절리', spread })}
-          onUndo={() => void undoPole()}
-          onClose={ov.close}
-        />
-      )}
+      <h2>절리군 분석 (측정 {poles.length}개)</h2>
+      {poles.length === 0 && <p className="muted">측정값이 없습니다. 측점의 [측정] 탭에서 먼저 재세요.</p>}
       {msg && <p className="muted">{msg}</p>}
 
       {poles.length > 0 && (
@@ -182,8 +111,8 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
             </p>
           )}
           </details>
-          <details style={{ marginTop: 8 }}>
-          <summary className="muted">결과 보기 (평사투영·운동학 검토·분석값)</summary>
+          <details open style={{ marginTop: 8 }}>
+          <summary className="muted">평사투영</summary>
           <div dangerouslySetInnerHTML={{ __html: svgPlanar }} style={{ width: '100%', maxWidth: 360, margin: '8px auto' }} />
           {svgTop && <div dangerouslySetInnerHTML={{ __html: svgTop }} style={{ width: '100%', maxWidth: 360, margin: '0 auto' }} />}
 

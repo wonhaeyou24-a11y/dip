@@ -56,8 +56,38 @@ export function ConcreteScreen() {
 
   return (
     <>
-      <p className="crumb">{cp.pointId}</p>
+      <div className="card">
+        <h2>반발경도 R ({CONCRETE_READINGS}개)</h2>
+        <div className="rows" style={{ marginBottom: 8 }}>
+          <div className="row">
+            <span className="row-label">타격방향</span>
+            <select value={cp.reboundAngle ?? 0} onChange={(e) => save({ reboundAngle: Number(e.target.value) })}>
+              <option value={0}>수평 (0°)</option>
+              <option value={-45}>아래쪽 45° (-45°)</option>
+              <option value={-90}>아래쪽 수직 (-90°)</option>
+              <option value={45}>위쪽 45° (+45°)</option>
+              <option value={90}>위쪽 수직 (+90°)</option>
+            </select>
+          </div>
+        </div>
+        <MultiValueInput
+          count={CONCRETE_READINGS}
+          values={cp.reboundValues ?? []}
+          onChange={(v) => save({ reboundValues: v })}
+        />
+        <p className="hint">추정강도는 사무실(데스크)에서 재령·설계강도를 넣어 계산합니다.</p>
+      </div>
 
+      <div className="card">
+        <h2>시험 사진 ({photoCount}장)</h2>
+        {photoCount < CONCRETE_PHOTO_MIN && <p className="warn">사진을 {CONCRETE_PHOTO_MIN}장 이상 찍어야 완료됩니다.</p>}
+        <PhotoGrid facilityId={fid} ownerType="concrete" ownerId={cid} categories={CONCRETE_PHOTO_CATEGORIES} />
+      </div>
+
+      <details className="info-box">
+        <summary>
+          {cp.pointId}{cp.location ? ` · ${cp.location}` : ''} — 위치·조사자
+        </summary>
       <div className="card">
         <h2>조사 위치</h2>
         <div className="rows">
@@ -103,34 +133,7 @@ export function ConcreteScreen() {
           </div>
         </div>
       </div>
-
-      <div className="card">
-        <h2>반발경도 R ({CONCRETE_READINGS}개)</h2>
-        <div className="rows" style={{ marginBottom: 8 }}>
-          <div className="row">
-            <span className="row-label">타격방향</span>
-            <select value={cp.reboundAngle ?? 0} onChange={(e) => save({ reboundAngle: Number(e.target.value) })}>
-              <option value={0}>수평 (0°)</option>
-              <option value={-45}>아래쪽 45° (-45°)</option>
-              <option value={-90}>아래쪽 수직 (-90°)</option>
-              <option value={45}>위쪽 45° (+45°)</option>
-              <option value={90}>위쪽 수직 (+90°)</option>
-            </select>
-          </div>
-        </div>
-        <MultiValueInput
-          count={CONCRETE_READINGS}
-          values={cp.reboundValues ?? []}
-          onChange={(v) => save({ reboundValues: v })}
-        />
-        <p className="hint">추정강도는 사무실(데스크)에서 재령·설계강도를 넣어 계산합니다.</p>
-      </div>
-
-      <div className="card">
-        <h2>시험 사진 ({photoCount}장)</h2>
-        {photoCount < CONCRETE_PHOTO_MIN && <p className="warn">사진을 {CONCRETE_PHOTO_MIN}장 이상 찍어야 완료됩니다.</p>}
-        <PhotoGrid facilityId={fid} ownerType="concrete" ownerId={cid} categories={CONCRETE_PHOTO_CATEGORIES} />
-      </div>
+      </details>
 
       <div className="card">
         <h2>위치 (GPS)</h2>

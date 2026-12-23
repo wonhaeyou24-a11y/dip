@@ -94,6 +94,12 @@ export function FacilityScreen() {
   );
 
   useHeaderSubtitle(facility?.name);
+  const [view, setView] = useState<'survey' | 'report'>(() => (sessionStorage.getItem(`dip.view.${fid}`) === 'report' ? 'report' : 'survey'));
+  const pick = (v: 'survey' | 'report') => {
+    setView(v);
+    sessionStorage.setItem(`dip.view.${fid}`, v);
+    window.scrollTo({ top: 0 });
+  };
 
   const setCountByStation = new Map<string, number>();
   for (const s of sets) setCountByStation.set(s.stationId, (setCountByStation.get(s.stationId) ?? 0) + 1);
@@ -196,16 +202,17 @@ export function FacilityScreen() {
 
   return (
     <>
-      <div className="card">
-        <h2>시설물명</h2>
-        <input
-          type="text"
-          className="text-field"
-          defaultValue={facility.name}
-          onBlur={(e) => updateFacility(fid, { name: e.target.value.trim() || facility.name })}
-        />
+      <div className="main-tabs" role="tablist">
+        <button role="tab" aria-selected={view === 'survey'} className={`main-tab${view === 'survey' ? ' cur' : ''}`} onClick={() => pick('survey')}>
+          현장조사
+        </button>
+        <button role="tab" aria-selected={view === 'report'} className={`main-tab${view === 'report' ? ' cur' : ''}`} onClick={() => pick('report')}>
+          분석·보고
+        </button>
       </div>
 
+      {view === 'survey' && (
+      <>
       <div className="card progress-card">
         <h2>조사 진행</h2>
         <p>
@@ -231,7 +238,7 @@ export function FacilityScreen() {
         ) : nextStation ? (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
             <span>
-              다음에 할 일 <strong style={{ color: '#1f5fd1' }}>{nextStation.st.siteId} · {nextStation.next!.n}. {nextStation.next!.label}</strong>
+              다음에 할 일 <strong style={{ color: '#1f5fd1' }}>{nextStation.st.siteId} · {nextStation.next!.label}</strong>
               <br />
               <span className="muted">{nextStation.next!.hint}</span>
             </span>
@@ -271,8 +278,8 @@ export function FacilityScreen() {
                   {s.location ? ` · ${s.location}` : ''}
                 </strong>
                 <span className="muted">
-                  <strong style={{ color: next ? '#1f5fd1' : '#0a7d3b' }}>{next ? `▶ ${next.n}. ${next.label}` : '✓ 조사 완료'}</strong>
-                  {' · '}단계 {doneN}/{steps.length} · 측정 {s.poles?.length ?? 0}개 · 절리군 {setCountByStation.get(s.id) ?? 0}개
+                  <strong style={{ color: next ? '#1f5fd1' : '#0a7d3b' }}>{next ? `▶ ${next.label}` : '✓ 조사 완료'}</strong>
+                  {' · '}{doneN}/{steps.length} · 측정 {s.poles?.length ?? 0}개 · 절리군 {setCountByStation.get(s.id) ?? 0}개
                 </span>
               </Link>
               <button
@@ -382,6 +389,29 @@ export function FacilityScreen() {
         </div>
       )}
 
+      </>
+      )}
+
+      {view === 'report' && (
+      <>
+      <div className="card">
+        <h2>측점별 분석·해석</h2>
+        {orderedStations.length === 0 && <p className="muted">측점이 없습니다.</p>}
+        <div className="list">
+          {orderedStations.map((st) => (
+            <div className="list-item" key={st.id}>
+              <Link to={`/f/${fid}/s/${st.id}/analysis`} className="list-main">
+                <strong>
+                  {st.siteId}
+                  {st.location ? ` · ${st.location}` : ''}
+                </strong>
+                <span className="muted">측정 {st.poles?.length ?? 0}개 · 절리군 {setCountByStation.get(st.id) ?? 0}개 · 평사투영·파괴 검토 ›</span>
+              </Link>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div className="card">
         <h2>조사점 위치도</h2>
         <PointMap
@@ -427,6 +457,19 @@ export function FacilityScreen() {
           </p>
         )}
       </div>
+
+      <div className="card">
+        <h2>시설물명</h2>
+        <input
+          type="text"
+          className="text-field"
+          defaultValue={facility.name}
+          onBlur={(e) => updateFacility(fid, { name: e.target.value.trim() || facility.name })}
+        />
+      </div>
+
+      </>
+      )}
 
       <StickyBar>
         <button className="primary" onClick={goParent}>

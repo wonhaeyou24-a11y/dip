@@ -1314,3 +1314,38 @@ details[open] > summary::after {
   color: var(--tint-press);
   border: 1px solid color-mix(in srgb, var(--tint) 40%, #fff);
 }
+
+/* ══ 현장용 화면: 큰 탭 · 큰 측정값 ════════════════════════════════════════════════ */
+.main-tabs { display: flex; gap: 6px; }
+.main-tab { flex: 1; min-height: 56px; font-size: 19px; font-weight: 700; background: #fff; color: var(--text-2); border: 1.5px solid var(--field-bd); box-shadow: none; padding: 8px 4px; }
+button.main-tab.cur { background: var(--tint); border-color: var(--tint); color: #fff; }
+.big-action { min-height: 76px; font-size: 22px !important; }
+.value-title { margin: 14px 0 8px; font-size: 17px; }
+.value-title strong { font-size: 26px; color: var(--tint-press); }
+.value-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.value-chip { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 10px 4px; border-radius: 12px; border: 1.5px solid var(--field-bd); background: #fff; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.value-chip small { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.value-big { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.manual-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+.manual-row input { min-width: 0; width: 100%; font-size: 22px; font-weight: 700; text-align: center; }
+.info-box > .card { margin-top: 0; }
+
+.readout .val { font-size: 56px; font-weight: 800; line-height: 1.1; }
+.readout .lab { font-size: 15px; font-weight: 600; }
+.measure-full .readout { grid-template-columns: 1fr 1fr; }
+.measure-full .pill { font-size: 20px; font-weight: 800; padding: 6px 12px; color: var(--text); }
+.ori-code { font-size: 40px; }
+.card h2 { font-size: 15px; }
+.row-label { font-size: 17px; }
+.row input, .row select { font-size: 19px; font-weight: 600; }
+.mvi-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mvi-grid input[type='number'] { font-size: 26px; font-weight: 800; min-height: 58px; padding: 6px 2px; }
+.mvi-stats { font-size: 17px; font-weight: 700; color: var(--text); }
+.mvi-tab { font-size: 15px; }
+.triple input[type='number'] { font-size: 22px; font-weight: 700; }
+.seg-btn { font-size: 14px; min-height: 58px; }
+.score-btn { font-size: 18px; }
+.list-main strong { font-size: 18px; }
+.list-main .muted { font-size: 14px; }
+.photo-cap { font-size: 13px; }
+.photo-thumb { font-size: 18px; font-weight: 700; }
