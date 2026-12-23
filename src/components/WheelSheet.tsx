@@ -3,14 +3,8 @@ import { Sheet } from './Sheet';
 
 const ITEM_H = 48;
 
-/** 다이얼에 올릴 길이(m): 작은 값은 촘촘하게, 큰 값은 성기게. 0 은 "–"(비움) */
-const BASE: number[] = [
-  0,
-  0.05,
-  ...Array.from({ length: 19 }, (_, i) => (i + 2) / 20),
-  ...Array.from({ length: 20 }, (_, i) => (i + 11) / 10),
-  ...Array.from({ length: 14 }, (_, i) => (i + 7) / 2),
-];
+/** 다이얼에 올릴 길이(m): 0.1 씩 10m 까지. 0 은 "–"(비움) */
+const BASE: number[] = Array.from({ length: 101 }, (_, i) => i / 10);
 
 const label = (v: number) => (v ? String(v) : '–');
 

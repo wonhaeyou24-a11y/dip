@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { MultiValueInput } from '../components/MultiValueInput';
 import { PhotoGrid } from '../components/PhotoGrid';
+import { SheetTile } from '../components/SheetTile';
 import { StickyBar } from '../components/StickyBar';
 import {
   CONCRETE_PHOTO_CATEGORIES,
@@ -87,10 +88,7 @@ export function ConcreteScreen() {
         <PhotoGrid facilityId={fid} ownerType="concrete" ownerId={cid} categories={CONCRETE_PHOTO_CATEGORIES} />
       </div>
 
-      <details className="info-box">
-        <summary>
-          {cp.pointId}{cp.location ? ` · ${cp.location}` : ''} — 위치·조사자
-        </summary>
+      <SheetTile flag="point-info" title="위치·조사자" label={`${cp.pointId}${cp.location ? ` · ${cp.location}` : ''}`} value={<span className="tile-sub">위치·조사자 ›</span>}>
       <div className="card">
         <h2>조사 위치</h2>
         <div className="rows">
@@ -144,7 +142,7 @@ export function ConcreteScreen() {
           {cp.gps ? 'GPS 다시 측정' : 'GPS 측정'}
         </button>
       </div>
-      </details>
+      </SheetTile>
 
       <StickyBar>
         <button className="primary" onClick={goParent}>

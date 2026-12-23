@@ -3,7 +3,7 @@ import { CompassDial } from './CompassDial';
 import { Sheet } from './Sheet';
 import { useOverlay } from '../lib/nav';
 import type { SetOrientation } from '../db/db';
-import { clampDeclination, DEFAULT_DECLINATION_KR } from '../lib/sensors/declination';
+import { activeDeclination } from '../lib/measureSettings';
 import { combineSamples, formatDipDipDir, type MeasurementResult } from '../lib/sensors/orientation';
 import {
   isOrientationSupported,
@@ -32,17 +32,16 @@ interface Props {
   prior?: { dip: number; dipDir: number };
   /** 전체 화면 측정창 제목 */
   title?: string;
-  /** 좁게 보이기 (값 한 줄 + 단추) */
-  compact?: boolean;
+  /** 한 줄 단추로 보이기: 누르면 바로 측정창 */
+  tile?: boolean;
 }
 
 type Mode = 'idle' | 'sensor' | 'manual';
 
-export function OrientationField({ value, onChange, prior, title = '방향 측정', compact }: Props) {
+export function OrientationField({ value, onChange, prior, title = '방향 측정', tile }: Props) {
   const [mode, setMode] = useState<Mode>('idle');
   const sheet = useOverlay('ori');
   const sheetWasOpen = useRef(false);
-  const [declination, setDeclination] = useState(value?.declinationApplied ?? DEFAULT_DECLINATION_KR);
 
   const [perm, setPerm] = useState<SensorPermission | 'idle'>('idle');
   const [live, setLive] = useState<MeasurementResult | null>(null);
@@ -51,8 +50,7 @@ export function OrientationField({ value, onChange, prior, title = '방향 측�
 
   const bufRef = useRef<{ s: OrientationSample; t: number }[]>([]);
   const stopRef = useRef<(() => void) | null>(null);
-  const declRef = useRef(declination);
-  declRef.current = declination;
+  const declRef = useRef(activeDeclination());
 
   const [mDip, setMDip] = useState(value ? String(value.dip) : '');
   const [mDir, setMDir] = useState(value ? String(value.dipDirection) : '');
@@ -83,15 +81,16 @@ export function OrientationField({ value, onChange, prior, title = '방향 측�
         return;
       }
       if (win.some((s) => s.headingSource === 'relative')) setSawRelative(true);
-      setLive(combineSamples(win, { declinationDeg: clampDeclination(declRef.current) }));
+      setLive(combineSamples(win, { declinationDeg: declRef.current }));
       const last = win[win.length - 1];
-      setHeading(sampleHeadingDeg(last, clampDeclination(declRef.current)));
+      setHeading(sampleHeadingDeg(last, declRef.current));
     }, TICK_MS);
     return () => window.clearInterval(id);
   }, [perm, mode, currentWindow]);
 
   const startSensor = useCallback(async () => {
     sheet.open();
+    declRef.current = activeDeclination();
     setMode('sensor');
     setLive(null);
     setHeading(null);
@@ -130,12 +129,12 @@ export function OrientationField({ value, onChange, prior, title = '방향 측�
   const saveNow = useCallback(() => {
     const win = currentWindow();
     if (win.length === 0) return;
-    const r = combineSamples(win, { declinationDeg: clampDeclination(declRef.current) });
+    const r = combineSamples(win, { declinationDeg: declRef.current });
     stopSensor();
     onChange({
       ...r.orientation,
       method: 'sensor',
-      declinationApplied: clampDeclination(declRef.current),
+      declinationApplied: declRef.current,
       quality: r.quality,
       measuredAt: Date.now(),
     });
@@ -160,20 +159,24 @@ export function OrientationField({ value, onChange, prior, title = '방향 측�
   }, [mDip, mDir, onChange]);
 
   // ── idle ──
+  if (mode === 'idle' && tile) {
+    return (
+      <button className="tile nav-tile" onClick={() => void startSensor()}>
+        <span>{title}</span>
+        <strong>{value ? formatDipDipDir(value) : '재기 ›'}</strong>
+      </button>
+    );
+  }
   if (mode === 'idle') {
     return (
       <div>
         {value ? (
           <div className="ori-current">
             <span className="ori-code">{formatDipDipDir(value)}</span>
-            {!compact && (
-              <>
                 <span className="muted">
                   경사 {value.dip}° / 경사방향 {value.dipDirection}° / 주향 {value.strike}°
                 </span>
                 <span className="pill">{value.method === 'sensor' ? '센서' : '수동'}</span>
-              </>
-            )}
           </div>
         ) : (
           <p className="muted">방향성 미측정</p>
@@ -262,13 +265,6 @@ export function OrientationField({ value, onChange, prior, title = '방향 측�
         {!live ? '센서 데이터 대기 중… (폰을 면에 밀착)' : `편차 ${live.quality.spreadDeg}° · 주향 ${Math.round(live.orientation.strike).toString().padStart(3, '0')}`}
       </p>
       {sawRelative && <div className="warn">이 기기는 절대방위(나침반) 미지원 — 경사방향 신뢰불가.</div>}
-      <details>
-        <summary>자기편각 설정</summary>
-        <div className="field">
-          <label>자기편각 (°, 서편각 −)</label>
-          <input type="number" inputMode="decimal" step="0.1" value={declination} onChange={(e) => setDeclination(clampDeclination(parseFloat(e.target.value)))} />
-        </div>
-      </details>
     </Sheet>
   );
 }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { MultiValueInput } from '../components/MultiValueInput';
 import { PhotoGrid } from '../components/PhotoGrid';
+import { SheetTile } from '../components/SheetTile';
 import { StickyBar } from '../components/StickyBar';
 import { useGoParent } from '../lib/nav';
 import {
@@ -112,10 +113,7 @@ export function SoilScreen() {
         />
       </div>
 
-      <details className="info-box">
-        <summary>
-          {sp.pointId}{sp.location ? ` · ${sp.location}` : ''} — 위치·조사자
-        </summary>
+      <SheetTile flag="point-info" title="위치·조사자" label={`${sp.pointId}${sp.location ? ` · ${sp.location}` : ''}`} value={<span className="tile-sub">위치·조사자 ›</span>}>
       <div className="card">
         <h2>토양경도 정보</h2>
         <div className="rows">
@@ -190,7 +188,7 @@ export function SoilScreen() {
           {sp.gps ? 'GPS 다시 측정' : 'GPS 측정'}
         </button>
       </div>
-      </details>
+      </SheetTile>
 
       <StickyBar>
         <button className="primary" onClick={goParent}>

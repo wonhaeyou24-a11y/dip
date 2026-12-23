@@ -1428,3 +1428,62 @@ button.wheel-step { min-height: 44px; padding: 0; background: #fff; color: var(-
 .pad-links button { min-height: 26px; padding-top: 0; padding-bottom: 0; }
 .sheet .mvi-range input, .sheet .mvi-range button, .pad-opts select, .pad-opts input { min-height: 40px; height: 40px; }
 .pad-opts select, .pad-opts input, .sheet .mvi-range input { padding-top: 0; padding-bottom: 0; }
+
+/* ── 창 전환 타일 · 선택 타일 ── */
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card-head h2 { margin: 0; }
+button.nav-tile { margin-top: 8px; margin-bottom: 0; }
+button.nav-tile .tile-sub, .tile-sub { font-size: 14px; font-weight: 700; color: var(--tint); }
+.poles-tile span small { display: block; font-size: 14px; color: var(--text-2); }
+.poles-tile strong { font-size: 15px; color: var(--tint); white-space: nowrap; }
+label.select-tile { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 58px; margin-bottom: 8px; padding: 6px 14px; border: 1.5px solid var(--field-bd); border-radius: 12px; background: #fff; font-size: 18px; font-weight: 600; }
+label.select-tile strong { font-size: 22px; }
+label.select-tile select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.set-label { font-weight: 800; }
+.sheet .value-list { max-height: none; }
+body:has(.sheet) { overflow: hidden; }
+
+/* ── 한 페이지: 여백 줄이기 · 3칸 배열 · 낮은 화면 ── */
+.app-body { padding-top: 10px; padding-bottom: 80px; gap: 10px; }
+.app-body > .nav-tile { margin: 0; min-height: 48px; }
+.main-tabs .main-tab { min-height: 48px; }
+.card .big-action { min-height: 64px; }
+.card button.nav-tile { min-height: 54px; padding-top: 6px; padding-bottom: 6px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+a.cell, button.cell, label.cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 76px; margin: 0; padding: 4px; border: 1.5px solid var(--field-bd); border-radius: 12px; background: #fff; color: var(--text); box-shadow: none; text-decoration: none; text-align: center; }
+.cell small { font-size: 12px; font-weight: 700; color: var(--text-2); }
+.cell b { font-size: 21px; font-variant-numeric: tabular-nums; max-width: 100%; }
+.cell b.long { font-size: 14px; overflow-wrap: anywhere; }
+.cell em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--tint); }
+.cell em.done { color: #0a7d3b; }
+label.cell.select-tile { position: relative; }
+@media (max-height: 620px) {
+  .app-body .crumb { display: none; }
+  .choice-row { margin-bottom: 4px; }
+  .choice-row button.choice, button.choice { min-height: 42px; font-size: 18px; }
+  button.choice { margin-bottom: 4px; }
+  .choice-row button.choice { margin-bottom: 0; }
+  .step-chips button.step-chip { min-height: 32px; }
+  .sheet .rows { gap: 4px; }
+  .sheet .row { min-height: 0; padding-top: 2px; padding-bottom: 2px; }
+  .sheet .row input, .sheet .row select { min-height: 38px; height: 38px; padding-top: 0; padding-bottom: 0; }
+  .sheet .gps-box { padding: 6px 10px; margin-top: 4px; }
+}
+/* 측점 사진은 7장이라 4칸으로, 삭제 단추는 사진 위에 */
+.photo-grid:has(> :nth-child(3)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.photo-grid:has(> :nth-child(3)) .photo-thumb { aspect-ratio: 1; min-height: 0; font-size: 13px; }
+.photo-grid:has(> :nth-child(3)) .photo-slot { position: relative; min-width: 0; }
+.photo-grid:has(> :nth-child(3)) .photo-cap button.link-danger { position: absolute; top: 2px; right: 2px; width: auto; min-height: 24px; background: #fff; }
+.photo-grid:has(> :nth-child(3)) .photo-cap span { line-height: 1.2; word-break: keep-all; }
+@media (max-height: 620px) {
+  .step-chips { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+  .step-chips button.step-chip { padding: 2px 0; font-size: 12px; }
+  .choice-row button.choice, button.choice { min-height: 38px; padding-top: 4px; padding-bottom: 4px; }
+  .app-body .card { padding-top: 10px; padding-bottom: 10px; }
+  .app-body .card .ori-code { font-size: 28px; }
+  .app-body .photo-thumb { aspect-ratio: auto; height: 82px; }
+  .app-body .photo-grid:has(> :nth-child(3)) .photo-thumb { height: 66px; }
+  #step-1 p.muted, #step-2 p.muted, .cond-note + .cond-score + p.muted { display: none; }
+  #step-1 .primary, #step-1 button { min-height: 40px; }
+}
+@media (max-height: 620px) { .app-body .card .hint { display: none; } }

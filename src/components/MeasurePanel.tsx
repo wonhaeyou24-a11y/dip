@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useOverlay } from '../lib/nav';
 import { db, updateStation, type PoleRecord, type Station } from '../db/db';
 import { clusterPoles, recomputeSets } from '../lib/setCluster';
 import { MeasureSession } from './MeasureSession';
+import { MeasureSettingsButton } from './MeasureSettingsButton';
+import { Sheet } from './Sheet';
 
 const pad = (n: number, w: number) => String(Math.round(n)).padStart(w, '0');
 
@@ -14,9 +16,7 @@ export function MeasurePanel({ station, children }: { station: Station; children
   const ov = useOverlay('measure');
   const session = ov.isOpen;
   const countAtOpen = useRef<number | null>(null);
-  const [dip, setDip] = useState('');
-  const [dir, setDir] = useState('');
-  const [msg, setMsg] = useState('');
+  const list = useOverlay('poles');
 
   const appendPole = async (rec: PoleRecord) => {
     const cur = await db.stations.get(station.id);
@@ -28,19 +28,6 @@ export function MeasurePanel({ station, children }: { station: Station; children
     const ps = (cur?.poles ?? []).slice(0, -1);
     await updateStation(station.id, { poles: ps, poleLabels: (cur?.poleLabels ?? []).slice(0, ps.length) });
   };
-  const addManual = () => {
-    const d = parseFloat(dip);
-    const dd = parseFloat(dir);
-    if (!Number.isFinite(d) || !Number.isFinite(dd) || d < 0 || d > 90 || dd < 0 || dd > 360) {
-      setMsg('경사 0~90, 경사방향 0~360 으로 입력하세요.');
-      return;
-    }
-    setMsg('');
-    void appendPole({ dip: d, dipDir: dd % 360, type: '절리' });
-    setDip('');
-    setDir('');
-  };
-
   // 측정 창을 닫았을 때 새로 잰 면이 있으면 자동 분류해 둔다
   useEffect(() => {
     if (session) {
@@ -55,7 +42,10 @@ export function MeasurePanel({ station, children }: { station: Station; children
 
   return (
     <div className="card">
-      <h2>불연속면 측정</h2>
+      <div className="card-head">
+        <h2>불연속면 측정</h2>
+        <MeasureSettingsButton />
+      </div>
       <button className="primary big-action" onClick={ov.open}>
         ◎ 측정 시작
       </button>
@@ -72,10 +62,42 @@ export function MeasurePanel({ station, children }: { station: Station; children
         />
       )}
       {poles.length > 0 && (
-        <>
-          <p className="value-title">
-            잰 면 <strong>{poles.length}</strong>개 <span className="muted">(경사 / 경사방향)</span>
-          </p>
+        <button className="tile nav-tile poles-tile" onClick={list.open}>
+          <span>
+            잰 면 <b>{poles.length}</b>개
+            <small>
+              최근{' '}
+              {poles
+                .slice(-3)
+                .reverse()
+                .map((p) => `${pad(p.dip, 2)}/${pad(p.dipDir, 3)}`)
+                .join(' · ')}
+            </small>
+          </span>
+          <strong>모두 보기 ›</strong>
+        </button>
+      )}
+      {list.isOpen && (
+        <Sheet
+          title={`잰 면 ${poles.length}개`}
+          footer={
+            <>
+              <button
+                className="link-danger"
+                disabled={!poles.length}
+                onClick={() => {
+                  if (confirm(`마지막 측정 #${poles.length} 을 지울까요?`)) void undoPole();
+                }}
+              >
+                마지막 값 지우기
+              </button>
+              <button className="primary big-action" onClick={list.close}>
+                완료
+              </button>
+            </>
+          }
+        >
+          <p className="muted">경사 / 경사방향</p>
           <div className="value-list">
             {poles.map((p, i) => (
               <div className="value-chip" key={i}>
@@ -84,26 +106,8 @@ export function MeasurePanel({ station, children }: { station: Station; children
               </div>
             ))}
           </div>
-          <button
-            className="link-danger"
-            style={{ marginTop: 8 }}
-            onClick={() => {
-              if (confirm(`마지막 측정 #${poles.length} 을 지울까요?`)) void undoPole();
-            }}
-          >
-            마지막 값 지우기
-          </button>
-        </>
+        </Sheet>
       )}
-      <details style={{ marginTop: 10 }}>
-        <summary>숫자로 직접 입력</summary>
-        <div className="manual-row">
-          <input inputMode="decimal" placeholder="경사" value={dip} onChange={(e) => setDip(e.target.value)} />
-          <input inputMode="decimal" placeholder="경사방향" value={dir} onChange={(e) => setDir(e.target.value)} />
-          <button onClick={addManual}>추가</button>
-        </div>
-        {msg && <p className="warn">{msg}</p>}
-      </details>
     </div>
   );
 }

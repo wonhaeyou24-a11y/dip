@@ -5,6 +5,7 @@ import { useGoParent, useOverlay } from '../lib/nav';
 import { ConditionItem, ConditionSummary } from '../components/ConditionForm';
 import { MeasureSession } from '../components/MeasureSession';
 import { PhotoGrid } from '../components/PhotoGrid';
+import { SheetTile } from '../components/SheetTile';
 import { OrientationField } from '../components/OrientationField';
 import { planeAngle } from '../lib/setCluster';
 import { StickyBar, flushAndRun } from '../components/StickyBar';
@@ -163,14 +164,13 @@ function SetBody() {
             이 절리군 찾기 — 폰을 면에 대 보세요
           </button>
         )}
-        <details open={!set.orientation} style={{ marginTop: 8 }}>
-          <summary className="muted">방향 다시 측정 · 직접 수정</summary>
+        <div style={{ marginTop: 8 }}>
         <OrientationField
           value={set.orientation}
           onChange={(o: SetOrientation) => save({ orientation: o })}
           prior={priorSet && priorSet.dip !== undefined && priorSet.dipDir !== undefined ? { dip: priorSet.dip, dipDir: priorSet.dipDir } : undefined}
         />
-        </details>
+        </div>
         {set.orientation && (
           <>
             {(() => {
@@ -200,11 +200,7 @@ function SetBody() {
         )}
       </div>
 
-      <details className="info-box">
-        <summary>
-          {set.name} · {set.dtype} — 이름·종류 바꾸기
-        </summary>
-        <div className="card">
+      <SheetTile flag="set-info" title="절리군 이름·종류" label={`${set.name} · ${set.dtype}`} value={<span className="tile-sub">이름·종류 ›</span>}>
         <div className="form-grid">
           <label>
             이름
@@ -256,8 +252,7 @@ function SetBody() {
         >
           이 절리군 삭제
         </button>
-        </div>
-      </details>
+      </SheetTile>
 
       </>
       )}
@@ -278,8 +273,7 @@ function SetBody() {
             {priorSpacing?.cls === c ? <small> 전차</small> : null}
           </button>
         ))}
-        <details>
-        <summary>실측값 (최소/최대/최빈, m)</summary>
+        <SheetTile flag="spacing" title="간격 실측값 (m)" label="실측값 (최소/최대/최빈)" value={[set.spacing_min_m, set.spacing_max_m, set.spacing_mode_m].some((v) => v !== undefined) ? `${set.spacing_min_m ?? '-'}/${set.spacing_max_m ?? '-'}/${set.spacing_mode_m ?? '-'}` : '›'}>
         <div className="field">
           <span className="triple">
             {(['spacing_min_m', 'spacing_max_m', 'spacing_mode_m'] as const).map((k) => (
@@ -302,7 +296,7 @@ function SetBody() {
             ))}
           </span>
         </div>
-        </details>
+        </SheetTile>
       </div>
       )}
 

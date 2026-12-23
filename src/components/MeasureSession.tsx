@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CompassDial } from './CompassDial';
 import { Sheet } from './Sheet';
-import { DEFAULT_DECLINATION_KR, clampDeclination } from '../lib/sensors/declination';
+import { activeDeclination } from '../lib/measureSettings';
 import { combineSamples, type MeasurementResult } from '../lib/sensors/orientation';
 import {
   isOrientationSupported,
@@ -25,7 +25,7 @@ export function useLiveOrientation(active: boolean) {
   const [perm, setPerm] = useState<SensorPermission | 'idle'>('idle');
   const [live, setLive] = useState<MeasurementResult | null>(null);
   const [heading, setHeading] = useState<number | null>(null);
-  const [declination] = useState(DEFAULT_DECLINATION_KR);
+  const [declination] = useState(activeDeclination);
   const buf = useRef<{ s: OrientationSample; t: number }[]>([]);
   const stop = useRef<(() => void) | null>(null);
 
@@ -57,8 +57,8 @@ export function useLiveOrientation(active: boolean) {
         setHeading(null);
         return;
       }
-      setLive(combineSamples(win, { declinationDeg: clampDeclination(declination) }));
-      setHeading(sampleHeadingDeg(win[win.length - 1], clampDeclination(declination)));
+      setLive(combineSamples(win, { declinationDeg: declination }));
+      setHeading(sampleHeadingDeg(win[win.length - 1], declination));
     }, TICK_MS);
     return () => window.clearInterval(id);
   }, [active, perm, declination]);
@@ -128,7 +128,7 @@ export function MeasureSession({ title, mode, poles = [], sets = [], target, tar
     <Sheet title={title} footer={footer} className={`measure-full${found ? ' found' : ''}`}>
       {!isSecureContextOk() && <div className="warn">HTTPS(또는 localhost)에서만 센서가 동작합니다.</div>}
       {perm === 'denied' && <div className="warn">센서 권한이 거부되었습니다. 브라우저 설정에서 허용하세요.</div>}
-      {!isOrientationSupported() && <div className="warn">이 기기는 방향 센서를 지원하지 않습니다. 측정 탭의 [숫자로 직접 입력]을 쓰세요.</div>}
+      {!isOrientationSupported() && <div className="warn">이 기기는 방향 센서를 지원하지 않습니다. 휴대폰에서 열어 주세요.</div>}
       {perm === 'granted' && (
         <CompassDial mini={false} dip={live?.orientation.dip ?? null} dipDirection={live?.orientation.dipDirection ?? null} heading={heading} quality={live?.quality.rating ?? null} />
       )}

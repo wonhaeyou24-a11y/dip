@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { NumberPad } from '../components/NumberPad';
 import { WheelSheet } from '../components/WheelSheet';
-import { Sheet } from '../components/Sheet';
+import { SheetTile } from '../components/SheetTile';
 import { useGoParent, useOverlay } from '../lib/nav';
 import { compareOrientation, matchPriorRebound, matchPriorReboundSummary, matchPriorSet, priorDiscontinuityRecords, seepageFromText } from '../lib/prior';
 import { stationSteps } from '../lib/progress';
@@ -14,7 +14,6 @@ import { PhotoGrid } from '../components/PhotoGrid';
 import { StickyBar } from '../components/StickyBar';
 import { STATION_PHOTO_CATEGORIES } from '../db/db';
 import {
-  createSet,
   db,
   setStationLocationPart,
   updateStation,
@@ -36,9 +35,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 export function StationScreen() {
   const { fid = '', sid = '' } = useParams();
-  const navigate = useNavigate();
   const goParent = useGoParent(`/f/${fid}`);
-  const seepSheet = useOverlay('seep');
   const blockSheet = useOverlay('block');
   const reboundSheet = useOverlay('rebound');
 
@@ -124,13 +121,8 @@ export function StationScreen() {
 
   return (
     <>
-      <details className="info-box">
-        <summary>
-          {st.siteId}
-          {st.location ? ` · ${st.location}` : ''} · {gpsText}
-        </summary>
+      <SheetTile flag="station-info" title="측점 정보·위치" label={`${st.siteId}${st.location ? ` · ${st.location}` : ''}`} value={<span className="tile-sub">{gpsText} ›</span>}>
       <div className="card">
-        <h2>측점 정보·위치</h2>
         <div className="rows">
           <div className="row">
             <span className="row-label">Site ID</span>
@@ -216,7 +208,7 @@ export function StationScreen() {
           {st.gps ? '다시 측정' : 'GPS 측정'}
         </button>
       </div>
-      </details>
+      </SheetTile>
 
       <div className="main-tabs" role="tablist">
         {TABS.map((t) => (
@@ -245,51 +237,52 @@ export function StationScreen() {
             측정값으로 절리군 만들기
           </button>
         )}
+        <div className="grid3">
         {sets.map((s) => {
           const pr = facility?.prior ? matchPriorSet(facility.prior, st.siteId, s.name) : null;
           const cmp = pr ? compareOrientation(pr, s.orientation) : null;
           return (
-            <Link className="tile" key={s.id} to={`/f/${fid}/s/${sid}/set/${s.id}`}>
-              <span className="tile-main">
-                <b>{s.orientation ? formatDipDipDir(s.orientation) : '미측정'}</b>
-                <small>
-                  {s.name} · {s.dtype}
-                  {facility?.prior && (pr ? (cmp === 'changed' ? ' · 전차와 다름' : cmp === 'same' ? ' · 전차와 같음' : ' · 전차 있음') : ' · 추가 조사')}
-                </small>
-              </span>
-              <strong className={s.condition.complete ? 'done' : ''}>{s.condition.complete ? `완료 ${s.condition.score}점` : '입력 ›'}</strong>
+            <Link className="cell" key={s.id} to={`/f/${fid}/s/${sid}/set/${s.id}`}>
+              <small>
+                {s.name}
+                {facility?.prior && (pr ? (cmp === 'changed' ? ' 변경' : '') : ' 추가')}
+              </small>
+              <b>{s.orientation ? formatDipDipDir(s.orientation) : '미측정'}</b>
+              <em className={s.condition.complete ? 'done' : ''}>{s.condition.complete ? `완료 ${s.condition.score}점` : '입력 ›'}</em>
             </Link>
           );
         })}
-        <details style={{ marginTop: 8 }}>
-          <summary>절리군 직접 추가</summary>
-          <button
-            className="ghost full"
-            style={{ marginTop: 6 }}
-            onClick={async () => {
-              const id = await createSet(sid);
-              navigate(`/f/${fid}/s/${sid}/set/${id}`);
-            }}
-          >
-            ＋ 절리군(Set) 직접 추가
-          </button>
-        </details>
+        </div>
       </div>
 
       <div className="card">
         <h2>측점 공통</h2>
-        <button className="tile" onClick={seepSheet.open}>
-          <span>누수</span>
-          <strong>{st.seepage ? SEEPAGE_LABELS[st.seepage] : '고르기 ›'}</strong>
+        <div className="grid3">
+        <label className="cell select-tile">
+          <small>누수</small>
+          <b>{st.seepage ? SEEPAGE_LABELS[st.seepage] : '–'}</b>
+          <em>고르기 ▾</em>
+          <select aria-label="누수 상태" value={st.seepage ?? ''} onChange={(e) => void save({ seepage: (e.target.value || undefined) as SeepageClass | undefined })}>
+            <option value="">선택 안 함</option>
+            {SEEPAGE_CLASSES.map((c) => (
+              <option key={c} value={c}>
+                {SEEPAGE_LABELS[c]}
+                {prSeep === c ? ' (전차)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="cell" onClick={blockSheet.open}>
+          <small>암괴크기(m)</small>
+          <b className="long">{hasBlock ? `${block!.x || '-'}×${block!.y || '-'}×${block!.z || '-'}` : '–'}</b>
+          <em>돌리기 ›</em>
         </button>
-        <button className="tile" onClick={blockSheet.open}>
-          <span>암괴크기 (m)</span>
-          <strong>{hasBlock ? `${block!.x || '-'}×${block!.y || '-'}×${block!.z || '-'}` : '입력 ›'}</strong>
+        <button className="cell" onClick={reboundSheet.open}>
+          <small>반발경도</small>
+          <b>{rb.n ? rb.mean : '–'}</b>
+          <em>{rb.n ? `${rb.n}/20 ›` : '입력 ›'}</em>
         </button>
-        <button className="tile" onClick={reboundSheet.open}>
-          <span>반발경도</span>
-          <strong>{rb.n ? `${rb.n}/20 · 평균 ${rb.mean}` : '입력 ›'}</strong>
-        </button>
+        </div>
         {prSite && (prSeep || prSite.blockSize) && (
           <p className="ori-prior">
             전차{prSeep ? ` 누수 ${SEEPAGE_LABELS[prSeep]}` : ''}
@@ -312,30 +305,6 @@ export function StationScreen() {
         {rbOut > 0 && <p className="warn">반발경도: 전차 범위 밖 {rbOut}개 확인</p>}
       </div>
 
-      {seepSheet.isOpen && (
-        <Sheet
-          title="누수 상태"
-          footer={
-            <button className="ghost" onClick={seepSheet.close}>
-              완료
-            </button>
-          }
-        >
-          {SEEPAGE_CLASSES.map((c) => (
-            <button
-              key={c}
-              className={`choice${st.seepage === c ? ' on' : ''}`}
-              onClick={() => {
-                void save({ seepage: c as SeepageClass });
-                seepSheet.close();
-              }}
-            >
-              {SEEPAGE_LABELS[c]}
-              {prSeep === c ? <small> 전차</small> : null}
-            </button>
-          ))}
-        </Sheet>
-      )}
       {blockSheet.isOpen && (
         <WheelSheet
           title="암괴크기"
