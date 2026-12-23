@@ -3,8 +3,9 @@
  *
  * 계층: Facility(시설물)
  *        ├─ Station(측점) → DiscontinuitySet(절리군) → Condition(절리상태)
- *        └─ SoilPoint(토양경도)
- *       Photo 는 Station 또는 SoilPoint 에 소속 (ownerType/ownerId).
+ *        ├─ SoilPoint(토양경도)
+ *        └─ ConcretePoint(콘크리트 반발경도)
+ *       Photo 는 Station · SoilPoint · ConcretePoint 에 소속 (ownerType/ownerId).
  *
  * 사진은 base64 data URL 문자열로 저장 (Blob 직렬화/URL 생명주기 이슈 회피).
  * 설계 근거: docs/절리상태_평가_설계.md §4
@@ -42,7 +43,12 @@ export const STATION_PHOTO_CATEGORIES = [
 /** 토양경도 조사 사진 (2종) */
 export const SOIL_PHOTO_CATEGORIES = ['토양경도 조사 사진 ①', '토양경도 조사 사진 ②'] as const;
 
-export type OwnerType = 'station' | 'soil' | 'set';
+/** 콘크리트 반발경도 시험 사진 — 두 장 이상 찍는다(①② 필수, ③④ 여유) */
+export const CONCRETE_PHOTO_CATEGORIES = ['반발경도 시험 사진 ①', '반발경도 시험 사진 ②', '반발경도 시험 사진 ③', '반발경도 시험 사진 ④'] as const;
+export const CONCRETE_PHOTO_MIN = 2;
+export const CONCRETE_READINGS = 20;
+
+export type OwnerType = 'station' | 'soil' | 'set' | 'concrete';
 
 /** 절리군(Set) 대표면 조사 사진 (2종) */
 export const SET_PHOTO_CATEGORIES = ['대표면 조사 사진 ①', '대표면 조사 사진 ②'] as const;
@@ -69,7 +75,7 @@ export interface Project {
 }
 
 /** 금회 조사 항목(이 앱이 입력받는 시험·조사) */
-export type TestKind = 'discontinuity' | 'rebound' | 'soil';
+export type TestKind = 'discontinuity' | 'rebound' | 'soil' | 'concrete';
 
 /** 전차(사전조사)에서 가져온 시험 표 한 개 — 원문 표를 그대로 보관한다(읽기 전용) */
 export interface PriorTest {
@@ -172,6 +178,26 @@ export interface SoilPoint {
   updatedAt: number;
 }
 
+export interface ConcretePoint {
+  id: string;
+  facilityId: string;
+  pointId: string; // "C-1"
+  order: number;
+  staValue?: number; // 거리(m)
+  member?: string; // 부위 (예: 전면부, L형 측구)
+  location: string; // "30m 전면부"
+  gps?: Gps;
+  surveyor: string;
+  surveyedAt: number;
+  /** 반발경도 R 값 (20개) */
+  reboundValues?: number[];
+  /** 타격방향(°): 0 수평, -45·-90 아래쪽, 45·90 위쪽 */
+  reboundAngle?: number;
+  note?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface SetOrientation extends Orientation {
   method: 'sensor' | 'manual';
   declinationApplied: number;
@@ -212,7 +238,7 @@ export interface Photo {
   id: string;
   facilityId: string;
   ownerType: OwnerType;
-  ownerId: string; // stationId 또는 soilPointId
+  ownerId: string; // stationId · soilPointId · setId · concretePointId
   category: string;
   /** base64 data URL (표시·Excel 공용) */
   dataUrl: string;
@@ -230,6 +256,7 @@ class AppDB extends Dexie {
   facilities!: EntityTable<Facility, 'id'>;
   stations!: EntityTable<Station, 'id'>;
   soils!: EntityTable<SoilPoint, 'id'>;
+  concretes!: EntityTable<ConcretePoint, 'id'>;
   sets!: EntityTable<DiscontinuitySet, 'id'>;
   measurements!: EntityTable<OrientationMeasurement, 'id'>;
   photos!: EntityTable<Photo, 'id'>;
@@ -278,6 +305,8 @@ class AppDB extends Dexie {
           if (!f.projectId) f.projectId = id;
         });
       });
+    // v5: 콘크리트 반발경도 조사점 (새 표만 추가, 기존 자료는 그대로)
+    this.version(5).stores({ concretes: 'id, facilityId, order' });
   }
 }
 
@@ -421,6 +450,25 @@ export async function createSoilPoint(facilityId: string): Promise<string> {
   return id;
 }
 
+export async function createConcretePoint(facilityId: string): Promise<string> {
+  const now = Date.now();
+  const id = uid();
+  const rows = await db.concretes.where('facilityId').equals(facilityId).toArray();
+  const order = rows.reduce((m, c) => Math.max(m, c.order + 1), 0);
+  await db.concretes.add({
+    id,
+    facilityId,
+    pointId: `C-${order + 1}`,
+    order,
+    location: '',
+    surveyor: '',
+    surveyedAt: now,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return id;
+}
+
 export async function createSet(stationId: string): Promise<string> {
   const station = await db.stations.get(stationId);
   if (!station) throw new Error('station not found');
@@ -455,6 +503,9 @@ export async function updateStation(id: string, patch: Partial<Station>): Promis
 }
 export async function updateSoilPoint(id: string, patch: Partial<SoilPoint>): Promise<void> {
   await db.soils.update(id, { ...patch, updatedAt: Date.now() });
+}
+export async function updateConcretePoint(id: string, patch: Partial<ConcretePoint>): Promise<void> {
+  await db.concretes.update(id, { ...patch, updatedAt: Date.now() });
 }
 export async function updateSet(id: string, patch: Partial<DiscontinuitySet>): Promise<void> {
   await db.sets.update(id, { ...patch, updatedAt: Date.now() });
@@ -497,6 +548,18 @@ export async function setSoilLocationPart(
   });
 }
 
+/** 거리·부위 중 하나를 바꾸고, 두 값으로 location 재구성. */
+export async function setConcreteLocationPart(id: string, part: { staValue?: number; member?: string }): Promise<void> {
+  await db.transaction('rw', db.concretes, async () => {
+    const row = await db.concretes.get(id);
+    if (!row) return;
+    const staValue = 'staValue' in part ? part.staValue : row.staValue;
+    const member = 'member' in part ? part.member : row.member;
+    const location = [staValue != null ? `${staValue}m` : '', member ?? ''].filter(Boolean).join(' ');
+    await db.concretes.update(id, { staValue, member, location, updatedAt: Date.now() });
+  });
+}
+
 /** 같은 측점의 직전 절리군에서 종류·간격·절리상태 복사 (방향성 제외). */
 export async function copyPreviousSet(setId: string): Promise<boolean> {
   const cur = await db.sets.get(setId);
@@ -524,7 +587,7 @@ export async function copyPreviousSet(setId: string): Promise<boolean> {
 export async function deleteFacilityCascade(facilityId: string): Promise<void> {
   await db.transaction(
     'rw',
-    [db.facilities, db.stations, db.soils, db.sets, db.measurements, db.photos],
+    [db.facilities, db.stations, db.soils, db.concretes, db.sets, db.measurements, db.photos],
     async () => {
       const setIds = await db.sets.where('facilityId').equals(facilityId).primaryKeys();
       await db.measurements.where('setId').anyOf(setIds).delete();
@@ -532,6 +595,7 @@ export async function deleteFacilityCascade(facilityId: string): Promise<void> {
       await db.photos.where('facilityId').equals(facilityId).delete();
       await db.stations.where('facilityId').equals(facilityId).delete();
       await db.soils.where('facilityId').equals(facilityId).delete();
+      await db.concretes.where('facilityId').equals(facilityId).delete();
       await db.facilities.delete(facilityId);
     },
   );
@@ -557,6 +621,13 @@ export async function deleteSoilCascade(soilId: string): Promise<void> {
   await db.transaction('rw', [db.soils, db.photos], async () => {
     await db.photos.where('ownerId').equals(soilId).delete();
     await db.soils.delete(soilId);
+  });
+}
+
+export async function deleteConcreteCascade(concreteId: string): Promise<void> {
+  await db.transaction('rw', [db.concretes, db.photos], async () => {
+    await db.photos.where('ownerId').equals(concreteId).delete();
+    await db.concretes.delete(concreteId);
   });
 }
 

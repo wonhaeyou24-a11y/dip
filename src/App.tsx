@@ -13,6 +13,7 @@ import { ProjectScreen } from './screens/ProjectScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
 import { SetScreen } from './screens/SetScreen';
 import { SoilScreen } from './screens/SoilScreen';
+import { ConcreteScreen } from './screens/ConcreteScreen';
 import { StationScreen } from './screens/StationScreen';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { db, ensurePersistentStorage, migrateLegacyPhotos } from './db/db';
@@ -36,7 +37,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   const parent =
     title === '시설물 목록' && pid ? '/' :
     title === '시설물 조사' ? (fac?.projectId ? `/p/${fac.projectId}` : '/') :
-    title === '측점 조사' || title === '토양경도 조사' ? `/f/${fid}` :
+    title === '측점 조사' || title === '토양경도 조사' || title === '콘크리트 반발경도' ? `/f/${fid}` :
     title === '절리군 조사' ? `/f/${fid}/s/${sid}` :
     '/';
   const goBack = useGoParent(parent);
@@ -115,6 +116,14 @@ export default function App() {
           element={
             <Shell title="토양경도 조사">
               <SoilScreen />
+            </Shell>
+          }
+        />
+        <Route
+          path="/f/:fid/concrete/:cid"
+          element={
+            <Shell title="콘크리트 반발경도">
+              <ConcreteScreen />
             </Shell>
           }
         />

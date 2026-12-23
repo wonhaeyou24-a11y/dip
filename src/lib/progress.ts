@@ -1,4 +1,4 @@
-import type { DiscontinuitySet, SoilPoint, Station } from '../db/db';
+import { CONCRETE_PHOTO_MIN, CONCRETE_READINGS, type ConcretePoint, type DiscontinuitySet, type SoilPoint, type Station } from '../db/db';
 
 export interface StepInfo {
   n: number;
@@ -38,4 +38,10 @@ export function setSteps(set: DiscontinuitySet, photoCount: number): StepInfo[] 
 export function soilDone(sp: SoilPoint): { done: boolean; n: number } {
   const n = sp.hardnessValues?.filter((x) => Number.isFinite(x)).length ?? 0;
   return { done: n >= 10, n };
+}
+
+/** 콘크리트 반발경도 조사점 진행 — 측정값 20개 + 사진 2장 이상이면 완료 */
+export function concreteDone(cp: ConcretePoint, photoCount: number): { done: boolean; n: number } {
+  const n = cp.reboundValues?.filter((x) => Number.isFinite(x)).length ?? 0;
+  return { done: n >= CONCRETE_READINGS && photoCount >= CONCRETE_PHOTO_MIN, n };
 }

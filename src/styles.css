@@ -806,6 +806,9 @@ details > summary::-webkit-details-marker {
 .lg.soil {
   background: #ff9500;
 }
+.lg.concrete {
+  background: #8e44ad;
+}
 .lg.me {
   background: #4285f4;
 }

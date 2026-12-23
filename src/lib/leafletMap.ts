@@ -6,10 +6,12 @@ export type { MapPoint };
 
 const STATION_COL = '#007aff';
 const SOIL_COL = '#ff9500';
+const CONCRETE_COL = '#8e44ad';
+const kindColor = (k: MapPoint['kind']) => (k === 'soil' ? SOIL_COL : k === 'concrete' ? CONCRETE_COL : STATION_COL);
 
 /** 지도 마커 divIcon (숫자/알파벳 라벨) */
-export function pinIcon(label: string, kind: 'station' | 'soil'): L.DivIcon {
-  const bg = kind === 'soil' ? SOIL_COL : STATION_COL;
+export function pinIcon(label: string, kind: MapPoint['kind']): L.DivIcon {
+  const bg = kindColor(kind);
   return L.divIcon({
     className: 'map-pin',
     html: `<span style="background:${bg}">${label}</span>`,
@@ -36,11 +38,11 @@ function drawMarker(
   x: number,
   y: number,
   label: string,
-  kind: 'station' | 'soil',
+  kind: MapPoint['kind'],
 ) {
   ctx.beginPath();
   ctx.arc(x, y, 13, 0, Math.PI * 2);
-  ctx.fillStyle = kind === 'soil' ? SOIL_COL : STATION_COL;
+  ctx.fillStyle = kindColor(kind);
   ctx.fill();
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = '#fff';
@@ -136,17 +138,19 @@ export async function captureMapImage(points: MapPoint[], W = 940, H = 580): Pro
 
     // 범례 + 방위
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.fillRect(8, H - 30, 190, 22);
+    ctx.fillRect(8, H - 30, 290, 22);
     ctx.strokeStyle = '#999';
-    ctx.strokeRect(8, H - 30, 190, 22);
+    ctx.strokeRect(8, H - 30, 290, 22);
     drawMarker(ctx, 22, H - 19, '', 'station');
     drawMarker(ctx, 108, H - 19, '', 'soil');
+    drawMarker(ctx, 200, H - 19, '', 'concrete');
     ctx.fillStyle = '#222';
     ctx.font = '11px -apple-system, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('측점', 34, H - 19);
     ctx.fillText('토양경도', 120, H - 19);
+    ctx.fillText('콘크리트', 212, H - 19);
 
     const url = canvas.toDataURL('image/jpeg', 0.85);
     if (!url || url.length < 200) throw new Error('empty');

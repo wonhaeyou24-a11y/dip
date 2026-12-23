@@ -23,6 +23,7 @@ export const TEST_KIND_LABEL: Record<TestKind, string> = {
   discontinuity: '불연속면·절리상태',
   rebound: '암반 반발경도',
   soil: '토양경도',
+  concrete: '콘크리트 반발경도',
 };
 
 const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());

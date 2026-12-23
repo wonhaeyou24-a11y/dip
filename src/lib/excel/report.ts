@@ -6,13 +6,18 @@
  *   2) 측점별 "불연속면 특성" 표 + 조사사진(원본 비율 유지)
  *   3) 반발경도 조사 (측정값 4행×5열)
  *   4) 토양경도 조사 (측정값 1행×10열)
+ *   5) 콘크리트 반발경도 조사 (측정값 4행×5열 + 시험 사진)
  */
 
 import type ExcelJSNS from 'exceljs';
 import {
+  CONCRETE_PHOTO_CATEGORIES,
+  CONCRETE_PHOTO_MIN,
+  CONCRETE_READINGS,
   SOIL_PHOTO_CATEGORIES,
   STATION_PHOTO_CATEGORIES,
   db,
+  type ConcretePoint,
   type DiscontinuitySet,
   type Facility,
   type Gps,
@@ -58,6 +63,7 @@ const bandText = (stage: Stage) => {
 
 type StationFull = Station & { sets: DiscontinuitySet[]; photos: Photo[] };
 type SoilFull = SoilPoint & { photos: Photo[] };
+type ConcreteFull = ConcretePoint & { photos: Photo[] };
 type Ext = { width: number; height: number };
 
 const PHOTO_BOX = { w: 300, h: 200 };
@@ -190,9 +196,14 @@ export async function buildFacilityReport(facilityId: string): Promise<Blob> {
     })),
   );
 
+  const concreteRows = await db.concretes.where('facilityId').equals(facilityId).sortBy('order');
+  const concretes: ConcreteFull[] = await Promise.all(
+    concreteRows.map(async (cp) => ({ ...cp, photos: await db.photos.where('ownerId').equals(cp.id).toArray() })),
+  );
+
   // 사진 실제 크기 → 박스에 비율 유지하며 맞춤
   const photoExt = new Map<string, Ext>();
-  const allPhotos = [...stations.flatMap((s) => s.photos), ...soils.flatMap((s) => s.photos)].filter(
+  const allPhotos = [...stations.flatMap((s) => s.photos), ...soils.flatMap((s) => s.photos), ...concretes.flatMap((s) => s.photos)].filter(
     (p) => p.dataUrl,
   );
   await Promise.all(
@@ -226,6 +237,9 @@ export async function buildFacilityReport(facilityId: string): Promise<Blob> {
     ...soils
       .filter((s) => s.gps)
       .map((s) => ({ id: s.id, label: markerLabel(s.pointId), lat: s.gps!.lat, lon: s.gps!.lon, kind: 'soil' as const })),
+    ...concretes
+      .filter((s) => s.gps)
+      .map((s) => ({ id: s.id, label: markerLabel(s.pointId), lat: s.gps!.lat, lon: s.gps!.lon, kind: 'concrete' as const })),
   ];
   const mapUrl = await captureMapImage(mapPoints, 940, 580);
   if (mapUrl) {
@@ -301,7 +315,34 @@ export async function buildFacilityReport(facilityId: string): Promise<Blob> {
     }
   }
 
-  if (stations.length === 0 && soils.length === 0) ws.getCell(r, 1).value = '조사 데이터가 없습니다.';
+  // ── 5) 콘크리트 반발경도 조사 (4행×5열 + 사진) ──
+  if (concretes.length > 0) {
+    sectionTitle(ctx, r++, '콘크리트 반발경도 조사');
+    for (const cp of concretes) {
+      r = renderValueGrid(
+        ctx,
+        r,
+        cp.location ? `콘크리트 반발경도 (${cp.pointId}) : ${cp.location}` : `콘크리트 반발경도 (${cp.pointId})`,
+        cp.gps,
+        cp.reboundValues ?? [],
+        CONCRETE_READINGS,
+        5,
+      );
+      mergeRow(ctx, r, 1, lastCol);
+      put(
+        ctx,
+        r,
+        1,
+        `타격방향: ${cp.reboundAngle ?? 0}°    |    조사자: ${cp.surveyor || '-'}    |    조사일: ${new Date(cp.surveyedAt).toLocaleDateString('ko-KR')}`,
+      );
+      r++;
+      // 찍은 만큼만 칸을 만든다(최소 2칸)
+      const taken = CONCRETE_PHOTO_CATEGORIES.reduce<number>((m, c, i) => (cp.photos.some((p) => p.category === c) ? i + 1 : m), CONCRETE_PHOTO_MIN);
+      r = renderPhotos(ctx, r, cp.photos, CONCRETE_PHOTO_CATEGORIES.slice(0, taken + (taken % 2))) + 2;
+    }
+  }
+
+  if (stations.length === 0 && soils.length === 0 && concretes.length === 0) ws.getCell(r, 1).value = '조사 데이터가 없습니다.';
 
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], {

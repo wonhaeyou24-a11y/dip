@@ -8,7 +8,7 @@ export interface MapPoint {
   label: string; // 마커 안 글자 (A, 1 …)
   lat: number;
   lon: number;
-  kind: 'station' | 'soil';
+  kind: 'station' | 'soil' | 'concrete';
 }
 
 const COL = {
@@ -17,6 +17,7 @@ const COL = {
   frame: '#8a8a92',
   station: '#007aff',
   soil: '#ff9500',
+  concrete: '#8e44ad',
   text: '#1c1c1e',
   sub: '#6a6a70',
 };
@@ -122,7 +123,7 @@ export function drawPointMap(
     const { x, y } = toXY(p.lat, p.lon);
     ctx.beginPath();
     ctx.arc(x, y, 13, 0, Math.PI * 2);
-    ctx.fillStyle = p.kind === 'soil' ? COL.soil : COL.station;
+    ctx.fillStyle = COL[p.kind];
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#fff';

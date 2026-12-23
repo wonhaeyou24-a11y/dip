@@ -9,11 +9,12 @@ const MAGIC = 'dip-backup';
 const VERSION = 3;
 
 export async function exportBackup(): Promise<Blob> {
-  const [projects, facilities, stations, soils, sets, measurements, photos] = await Promise.all([
+  const [projects, facilities, stations, soils, concretes, sets, measurements, photos] = await Promise.all([
     db.projects.toArray(),
     db.facilities.toArray(),
     db.stations.toArray(),
     db.soils.toArray(),
+    db.concretes.toArray(),
     db.sets.toArray(),
     db.measurements.toArray(),
     db.photos.toArray(),
@@ -32,7 +33,7 @@ export async function exportBackup(): Promise<Blob> {
     magic: MAGIC,
     version: VERSION,
     exportedAt: Date.now(),
-    data: { projects, facilities, stations, soils, sets, measurements, photos: cleanPhotos },
+    data: { projects, facilities, stations, soils, concretes, sets, measurements, photos: cleanPhotos },
   };
   return new Blob([JSON.stringify(payload)], { type: 'application/json' });
 }
@@ -42,6 +43,7 @@ export interface ImportResult {
   facilities: number;
   stations: number;
   soils: number;
+  concretes: number;
   sets: number;
   measurements: number;
   photos: number;
@@ -55,12 +57,13 @@ export async function importBackup(file: File): Promise<ImportResult> {
 
   await db.transaction(
     'rw',
-    [db.projects, db.facilities, db.stations, db.soils, db.sets, db.measurements, db.photos],
+    [db.projects, db.facilities, db.stations, db.soils, db.concretes, db.sets, db.measurements, db.photos],
     async () => {
       await db.projects.bulkPut(d.projects ?? []);
       await db.facilities.bulkPut(d.facilities ?? []);
       await db.stations.bulkPut(d.stations ?? []);
       await db.soils.bulkPut(d.soils ?? []);
+      await db.concretes.bulkPut(d.concretes ?? []);
       await db.sets.bulkPut(d.sets ?? []);
       await db.measurements.bulkPut(d.measurements ?? []);
       await db.photos.bulkPut(d.photos ?? []);
@@ -75,6 +78,7 @@ export async function importBackup(file: File): Promise<ImportResult> {
     facilities: (d.facilities ?? []).length,
     stations: (d.stations ?? []).length,
     soils: (d.soils ?? []).length,
+    concretes: (d.concretes ?? []).length,
     sets: (d.sets ?? []).length,
     measurements: (d.measurements ?? []).length,
     photos: (d.photos ?? []).length,

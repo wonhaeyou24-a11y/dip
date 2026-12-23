@@ -25,7 +25,7 @@ npm run build      # dist/ 프로덕션 빌드 (PWA)
 
 ## 진행 상태
 
-- [x] STEP 1 데이터 구조 설계 (`src/db/db.ts` — Facility→Station→Set→Condition)
+- [x] STEP 1 데이터 구조 설계 (`src/db/db.ts` — Facility→Station→Set→Condition, 토양경도, 콘크리트 반발경도)
 - [~] **STEP 2 주향·경사 측정 엔진** — 계산 로직 + 센서 래퍼 + `OrientationField`. **실기기 검증 필요**
 - [x] STEP 3 현장조사 UI (시설물/측점/절리군 화면, 절리상태 배점 폼, 사진)
 - [x] STEP 4 오프라인 저장 (Dexie 자동저장, PWA 오프라인, `navigator.storage.persist()`, JSON 백업/복원, 사진=data URL)
