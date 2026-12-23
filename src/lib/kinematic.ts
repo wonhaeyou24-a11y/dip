@@ -11,7 +11,10 @@ export interface SlopeInfo {
   dip: number;
   dipDir: number;
   friction: number;
+  /** 측방한계각(°): 평면·전도파괴에서 인정하는 경사방향 차 — 없으면 20 */
+  lateral?: number;
 }
+export const DEFAULT_LATERAL = 20;
 export interface KinOptions {
   /** 평면파괴: 사면 경사방향과의 허용 편차(°) — 기본 20 */
   planarDirTol?: number;
@@ -29,6 +32,16 @@ const DEG = 180 / Math.PI;
 const norm360 = (d: number) => ((d % 360) + 360) % 360;
 /** 두 방위 사이의 작은 각 (0~180) */
 export const angDiff = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+
+/**
+ * 방위 trend 쪽에서 본 사면의 겉보기 경사(°): tan ψa = tan ψ · cos(방위 차).
+ * 선(평면의 경사선, 두 면의 교선)은 이보다 완만해야 사면에 노출(daylight)된다. 사면 안쪽 방위면 0.
+ */
+export function apparentDip(slope: Plane, trend: number): number {
+  const c = Math.cos(angDiff(trend, slope.dipDir) * RAD);
+  if (c <= 0) return 0;
+  return slope.dip >= 90 ? 90 : Math.atan(Math.tan(slope.dip * RAD) * c) * DEG;
+}
 
 function normal(p: Plane): [number, number, number] {
   // 위쪽을 향하지 않는 법선: 경사방향 쪽으로 기운 평면의 아래쪽 법선 (동, 북, 위)
@@ -54,23 +67,24 @@ export function intersection(a: Plane, b: Plane): { trend: number; plunge: numbe
 }
 
 export function kinematic(sets: Plane[], slope: SlopeInfo, opt: KinOptions = {}): KinResult {
-  const pTol = opt.planarDirTol ?? 20;
-  const tTol = opt.topplingDirTol ?? 20;
+  const pTol = opt.planarDirTol ?? slope.lateral ?? DEFAULT_LATERAL;
+  const tTol = opt.topplingDirTol ?? slope.lateral ?? DEFAULT_LATERAL;
   const res: KinResult = { planar: [], wedge: [], toppling: [] };
   sets.forEach((s, i) => {
     const dd = angDiff(s.dipDir, slope.dipDir);
-    const day = s.dip < slope.dip;
+    const face = apparentDip(slope, s.dipDir);
+    const day = s.dip < face;
     const fr = s.dip > slope.friction;
     const ok = dd <= pTol && day && fr;
     res.planar.push({
       set: i,
       ok,
       reason: ok
-        ? `방향 차 ${dd.toFixed(0)}°, 경사 ${s.dip.toFixed(0)}° < 사면 ${slope.dip}°, > 마찰각 ${slope.friction}°`
+        ? `방향 차 ${dd.toFixed(0)}°, 경사 ${s.dip.toFixed(0)}° < 겉보기 사면경사 ${face.toFixed(0)}°, > 마찰각 ${slope.friction}°`
         : dd > pTol
           ? `방향 차 ${dd.toFixed(0)}° (허용 ${pTol}° 초과)`
           : !day
-            ? `경사 ${s.dip.toFixed(0)}° ≥ 사면 ${slope.dip}° (사면에 노출 안 됨)`
+            ? `경사 ${s.dip.toFixed(0)}° ≥ 겉보기 사면경사 ${face.toFixed(0)}° (사면에 노출 안 됨)`
             : `경사 ${s.dip.toFixed(0)}° ≤ 마찰각 ${slope.friction}° (미끄러지지 않음)`,
     });
     // 전도: 사면 안쪽으로 가파르게 기운 면(경사방향 ≈ 사면 반대) 이고 (90−경사)+φ < 사면경사
@@ -91,7 +105,8 @@ export function kinematic(sets: Plane[], slope: SlopeInfo, opt: KinOptions = {})
       const x = intersection(sets[a], sets[b]);
       if (!x) continue;
       const toward = angDiff(x.trend, slope.dipDir) < 90; // 사면 쪽으로 빠져나가는 교선
-      const day = x.plunge < slope.dip;
+      const face = apparentDip(slope, x.trend); // 교선 방위에서 본 사면 경사
+      const day = x.plunge < face;
       const fr = x.plunge > slope.friction;
       const ok = toward && day && fr;
       res.wedge.push({
@@ -105,7 +120,7 @@ export function kinematic(sets: Plane[], slope: SlopeInfo, opt: KinOptions = {})
           : !toward
             ? `교선이 사면 안쪽으로 향함 (${x.plunge.toFixed(0)}/${x.trend.toFixed(0).padStart(3, '0')})`
             : !day
-              ? `교선 침강 ${x.plunge.toFixed(0)}° ≥ 사면 ${slope.dip}°`
+              ? `교선 침강 ${x.plunge.toFixed(0)}° ≥ 겉보기 사면경사 ${face.toFixed(0)}°`
               : `교선 침강 ${x.plunge.toFixed(0)}° ≤ 마찰각 ${slope.friction}°`,
       });
     }
@@ -128,10 +143,10 @@ export interface Level3 {
  * possible = Set 평균이 기준을 만족, local = 평균은 아니지만 개별 극점(평면·전도) 또는 서로 다른 Set 극점 쌍의 교선(쐐기 2개 이상)이 기준을 만족.
  */
 export function kinematic3(poles: Plane[], labels: number[], sets: Plane[], slope: SlopeInfo, opt: KinOptions = {}): Level3 {
-  const pTol = opt.planarDirTol ?? 20;
-  const tTol = opt.topplingDirTol ?? 20;
+  const pTol = opt.planarDirTol ?? slope.lateral ?? DEFAULT_LATERAL;
+  const tTol = opt.topplingDirTol ?? slope.lateral ?? DEFAULT_LATERAL;
   const mean = kinematic(sets, slope, opt);
-  const pCrit = (p: Plane) => angDiff(p.dipDir, slope.dipDir) <= pTol && p.dip < slope.dip && p.dip > slope.friction;
+  const pCrit = (p: Plane) => angDiff(p.dipDir, slope.dipDir) <= pTol && p.dip < apparentDip(slope, p.dipDir) && p.dip > slope.friction;
   const tCrit = (p: Plane) => angDiff(p.dipDir, (slope.dipDir + 180) % 360) <= tTol && 90 - p.dip + slope.friction < slope.dip;
   const planar: number[] = [];
   const toppling: number[] = [];
@@ -147,7 +162,7 @@ export function kinematic3(poles: Plane[], labels: number[], sets: Plane[], slop
       const x = intersection(poles[a], poles[b]);
       if (!x) continue;
       pairs++;
-      if (angDiff(x.trend, slope.dipDir) < 90 && x.plunge < slope.dip && x.plunge > slope.friction) wedge.push([a, b]);
+      if (angDiff(x.trend, slope.dipDir) < 90 && x.plunge < apparentDip(slope, x.trend) && x.plunge > slope.friction) wedge.push([a, b]);
     }
   }
   const lv = (meanOk: boolean, n: number, minLocal: number): Level => (meanOk ? 'possible' : n >= minLocal ? 'local' : 'none');

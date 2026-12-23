@@ -3,6 +3,7 @@
  * 피셔 분포 밀도 등고선(회색 단계) + 극점(주황) + 사면 대원·마찰원(파랑) + Set 대원·극점(분홍, J1~).
  * 데스크(sync/stereoPlot.js)와 같은 코드다 — 한쪽을 고치면 다른 쪽도 같이 고칠 것.
  */
+import { apparentDip, DEFAULT_LATERAL } from './kinematic';
 import { poleVec, type Pole } from './setCluster';
 
 export interface PlotSet {
@@ -14,6 +15,8 @@ export interface PlotSlope {
   dip: number;
   dipDir: number;
   friction: number;
+  /** 측방한계각(°) */
+  lateral?: number;
 }
 export type PlotKind = 'plain' | 'planar' | 'toppling';
 export interface PlotOptions {
@@ -116,17 +119,19 @@ function contourSvg(poles: Pole[]): { svg: string; max: number } {
 }
 
 /** 영역(극점이 이 안에 있으면 위험): dipDir 범위 × dip 범위를 극점 좌표로 옮긴 다각형 */
-function zonePolygon(dirFrom: number, dirTo: number, dipFrom: number, dipTo: number): string {
+function zonePolygon(dirFrom: number, dirTo: number, dipFrom: number, dipTo: (dir: number) => number): string {
   const pts: [number, number][] = [];
   const pole = (dip: number, dir: number) => px(wulff(poleVec({ dip, dipDir: dir })));
-  for (let d = dirFrom; d <= dirTo; d += 2) pts.push(pole(dipFrom, d));
-  for (let d = dirTo; d >= dirFrom; d -= 2) pts.push(pole(dipTo, d));
+  const n = Math.max(2, Math.ceil((dirTo - dirFrom) / 2));
+  const dirs = Array.from({ length: n + 1 }, (_, i) => dirFrom + ((dirTo - dirFrom) * i) / n);
+  for (const d of dirs) pts.push(pole(dipFrom, d));
+  for (const d of dirs.reverse()) pts.push(pole(Math.max(dipFrom, dipTo(d)), d));
   return `<polygon points="${pts.map((p) => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="#e4572e" fill-opacity="0.18" stroke="#e4572e" stroke-width="0.8" stroke-dasharray="4 3"/>`;
 }
 
 export function stereoSvg(o: PlotOptions): string {
   const kind = o.kind ?? 'plain';
-  const tol = o.tol ?? 20;
+  const tol = o.tol ?? o.slope?.lateral ?? DEFAULT_LATERAL;
   const size = o.size ?? 560;
   const { svg: cont, max } = contourSvg(o.poles);
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${o.legend === false ? 500 : 640} 500" width="${size}" font-family="'Malgun Gothic','Apple SD Gothic Neo',sans-serif">`;
@@ -135,12 +140,13 @@ export function stereoSvg(o: PlotOptions): string {
   s += `<g clip-path="url(#disk)">${cont}`;
   if (o.slope && kind === 'planar') {
     const sl = o.slope;
-    s += zonePolygon(sl.dipDir - tol, sl.dipDir + tol, sl.friction, sl.dip);
+    // 바깥 경계는 노출선(daylight): 방위마다 사면의 겉보기 경사
+    if (sl.dip > sl.friction) s += zonePolygon(sl.dipDir - tol, sl.dipDir + tol, sl.friction, (d) => apparentDip(sl, d));
   }
   if (o.slope && kind === 'toppling') {
     const sl = o.slope;
     const lo = 90 - sl.dip + sl.friction;
-    if (lo < 90) s += zonePolygon(sl.dipDir + 180 - tol, sl.dipDir + 180 + tol, lo, 90);
+    if (lo < 90) s += zonePolygon(sl.dipDir + 180 - tol, sl.dipDir + 180 + tol, lo, () => 90);
   }
   s += `</g>`;
   s += `<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="#222" stroke-width="1.4"/>`;
@@ -153,7 +159,7 @@ export function stereoSvg(o: PlotOptions): string {
   if (o.slope) {
     s += poly(greatCirclePoints(o.slope.dip, o.slope.dipDir), 'stroke="#1f5fd1" stroke-width="1.4"');
     s += plungeCircle(o.slope.friction);
-    s += `<text x="14" y="${CY + R + 30}" font-size="14" fill="#1f5fd1">Slope ${Math.round(o.slope.dip)}/${String(Math.round(o.slope.dipDir)).padStart(3, '0')} · 마찰각 ${Math.round(o.slope.friction)}°</text>`;
+    s += `<text x="14" y="${CY + R + 30}" font-size="14" fill="#1f5fd1">Slope ${Math.round(o.slope.dip)}/${String(Math.round(o.slope.dipDir)).padStart(3, '0')} · 마찰각 ${Math.round(o.slope.friction)}° · 측방한계 ±${Math.round(tol)}°</text>`;
     if (kind === 'toppling') s += `<text x="14" y="${CY + R + 48}" font-size="14" fill="#c4421a">Toppling 영역(점선)</text>`;
     if (kind === 'planar') s += `<text x="14" y="${CY + R + 48}" font-size="14" fill="#c4421a">평면파괴 영역(점선)</text>`;
   }

@@ -112,7 +112,7 @@ export interface Facility {
   /** 금회 조사할 항목 (전차 자료를 보고 선택) */
   plan?: TestKind[];
   /** 안정해석에 쓸 값 (사면 방향·마찰각·점착력) — Set 평면파괴 가능성 참고 표시에 쓴다 */
-  analysis?: { slopeDip?: number; slopeDipDir?: number; friction?: number };
+  analysis?: { slopeDip?: number; slopeDipDir?: number; friction?: number; lateral?: number };
   createdAt: number;
   updatedAt: number;
 }

@@ -7,7 +7,7 @@ import {
   type PoleRecord,
   type Station,
 } from '../db/db';
-import { LEVEL_TEXT, kinematic3 } from '../lib/kinematic';
+import { DEFAULT_LATERAL, LEVEL_TEXT, kinematic3 } from '../lib/kinematic';
 import { clusterPoles, recomputeSets, suggestK } from '../lib/setCluster';
 import { stereoSvg } from '../lib/stereo';
 import { saveStationSets } from '../lib/stationSets';
@@ -30,6 +30,7 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
   const slopeDip = station.slope?.dip ?? an.slopeDip;
   const slopeDir = station.slope?.dipDir ?? an.slopeDipDir;
   const friction = an.friction;
+  const lateral = an.lateral ?? DEFAULT_LATERAL;
   const sg = useMemo(() => suggestK(poles.filter((p) => typeFilter === '전체' || (p.type ?? '절리') === typeFilter)), [poles, typeFilter]);
 
   const saveStation = (patch: Partial<Station>) => updateStation(station.id, patch);
@@ -54,12 +55,13 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
   const setAn = (key: keyof NonNullable<Facility['analysis']>, v: string) => {
     if (!facility) return;
     const n = parseFloat(v);
-    void updateFacility(facility.id, { analysis: { ...an, [key]: Number.isFinite(n) ? n : undefined } });
+    const v0 = Number.isFinite(n) ? (key === 'lateral' ? Math.min(90, Math.max(0, n)) : n) : undefined;
+    void updateFacility(facility.id, { analysis: { ...an, [key]: v0 } });
   };
 
   const used = sets.map((s, i) => ({ s, i })).filter((x) => x.s.count > 0);
   const slopeOk = slopeDip !== undefined && slopeDir !== undefined && friction !== undefined;
-  const plotSlope = slopeOk ? { dip: slopeDip!, dipDir: slopeDir!, friction: friction! } : null;
+  const plotSlope = slopeOk ? { dip: slopeDip!, dipDir: slopeDir!, friction: friction!, lateral } : null;
   const k3 = slopeOk && used.length ? kinematic3(poles, labels, used.map((x) => x.s), plotSlope!) : null;
   const plotSets = used.map((x) => ({ dip: x.s.dip, dipDir: x.s.dipDir, name: `J${x.i + 1}` }));
   const svgPlanar = poles.length ? stereoSvg({ poles, sets: plotSets, slope: plotSlope, kind: 'planar', size: 340, legend: false }) : '';
@@ -74,17 +76,18 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
       {facility && (
         <div className="an-inputs">
           <p className="an-title">분석값 입력 (시설물 공통)</p>
-          <div className="grid3">
+          <div className="grid2">
             {(
               [
                 ['friction', '마찰각 φ(°)'],
                 ['slopeDip', '사면 경사(°)'],
                 ['slopeDipDir', '경사방향(°)'],
+                ['lateral', '측방한계각(±°)'],
               ] as const
             ).map(([key, label]) => (
               <label key={key}>
                 {label}
-                <input inputMode="decimal" defaultValue={an[key] ?? ''} onBlur={(e) => setAn(key, e.target.value)} />
+                <input inputMode="decimal" placeholder={key === 'lateral' ? String(DEFAULT_LATERAL) : undefined} defaultValue={an[key] ?? ''} onBlur={(e) => setAn(key, e.target.value)} />
               </label>
             ))}
           </div>
@@ -167,7 +170,7 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
                 전도파괴: <strong>{LEVEL_TEXT[k3.toppling.level]}</strong>
                 {k3.toppling.critical.length ? ` — 위험 영역 측정점 ${k3.toppling.critical.map((i) => '#' + (i + 1)).join(', ')}` : ''}
               </div>
-              <p className="muted">허용 편차 평면·전도 20°. "국부적"은 절리군 평균은 아니지만 개별 측정점·교선이 기준에 들어간 경우입니다.</p>
+              <p className="muted">측방한계각 평면·전도 ±{lateral}°(쐐기는 적용 안 함). "국부적"은 절리군 평균은 아니지만 개별 측정점·교선이 기준에 들어간 경우입니다.</p>
             </div>
           ) : (
             <p className="muted">사면 방향과 마찰각을 넣으면 파괴 가능성이 표시됩니다.</p>
