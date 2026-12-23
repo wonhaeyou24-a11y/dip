@@ -121,7 +121,8 @@ export function FacilityScreen() {
   const showSoilBtn = plan.length === 0 || plan.includes('soil');
   const showConcreteBtn = plan.length === 0 || plan.includes('concrete');
   const counts = {
-    discontinuity: sets.length,
+    // 조사한 측점 수 (측정값이나 절리군이 있는 측점). 절리군 수만 세면 측정을 해도 0 으로 보인다
+    discontinuity: orderedStations.filter((s) => (s.poles?.length ?? 0) > 0 || sets.some((x) => x.stationId === s.id)).length,
     rebound: orderedStations.filter((s) => (s.reboundValues ?? []).some((v) => Number.isFinite(v))).length,
     soil: soils.length,
     concrete: concretes.length,
@@ -238,7 +239,7 @@ export function FacilityScreen() {
                 </strong>
                 <span className="muted">
                   <strong style={{ color: next ? '#1f5fd1' : '#0a7d3b' }}>{next ? `▶ ${next.label}` : '✓ 조사 완료'}</strong>
-                  {' · '}{doneN}/{steps.length} · 측정 {s.poles?.length ?? 0}개 · 절리군 {setCountByStation.get(s.id) ?? 0}개
+                  {' · '}진행 {doneN}/{steps.length} · 측정 {s.poles?.length ?? 0}개 · 절리군 {setCountByStation.get(s.id) ?? 0}개
                 </span>
               </Link>
               <button

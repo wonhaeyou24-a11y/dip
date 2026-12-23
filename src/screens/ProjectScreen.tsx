@@ -79,7 +79,7 @@ export function ProjectScreen() {
           <input
             type="text"
             className="text-field"
-            placeholder="시설물명 (예: ○○터널 절취사면)"
+            placeholder="예: ○○터널 절취사면" aria-label="시설물명"
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && add()}

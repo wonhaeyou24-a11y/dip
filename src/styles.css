@@ -1530,3 +1530,12 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hid
 .an-inputs label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; font-weight: 700; }
 .an-inputs input { width: 100%; min-width: 0; text-align: center; }
 .an-inputs .muted { margin: 6px 0 0; font-size: 12px; }
+
+/* 목록 줄의 삭제: 확인창이 있으므로 눈에 띄지 않게 (목록을 여는 것이 먼저다) */
+.list-item > button.link-danger {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 400;
+  font-size: 13px;
+}

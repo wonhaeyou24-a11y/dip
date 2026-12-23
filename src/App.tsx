@@ -34,7 +34,8 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   const { subtitle } = useHeader();
   const { pid, fid, sid } = useParams();
   const fac = useLiveQuery(() => (fid ? db.facilities.get(fid) : undefined), [fid]);
-  const atRoot = title === '프로젝트';
+  // 다른 화면은 아래의 큰 "…목록으로" 단추가 뒤로가기다. 절리군 조사만 아래 단추가 단계 이동이라 헤더 ‹ 를 둔다.
+  const headerBack = title === '절리군 조사';
   // 화면마다 정해진 부모 화면 (‹ 는 기록이 아니라 이 규칙으로 간다)
   const parent =
     title === '시설물 목록' && pid ? '/' :
@@ -47,7 +48,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
     <div className="app">
       <header className="app-header">
         <div className="app-header-row">
-          {!atRoot ? (
+          {headerBack ? (
             <button className="back" onClick={goBack} aria-label="뒤로">
               ‹
             </button>
