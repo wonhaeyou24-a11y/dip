@@ -1,3 +1,4 @@
+import { scrollTop } from '../lib/scroll';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -89,7 +90,7 @@ export function StationScreen() {
   const go = (t: Tab) => {
     setTab(t);
     sessionStorage.setItem(`dip.tab.${sid}`, t);
-    window.scrollTo({ top: 0 });
+    scrollTop();
   };
 
   if (station === undefined) return <p className="muted">불러오는 중…</p>;
@@ -142,7 +143,7 @@ export function StationScreen() {
                 className="w-sm"
                 type="number"
                 inputMode="decimal"
-                placeholder="58"
+                placeholder="비우면 좌표로"
                 defaultValue={st.staValue ?? ''}
                 onBlur={(e) => setStationLocationPart(sid, { staValue: num(e.target.value) })}
               />

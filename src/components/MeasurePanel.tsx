@@ -4,7 +4,6 @@ import { db, updateStation, type PoleRecord, type Station } from '../db/db';
 import { clusterPoles, recomputeSets } from '../lib/setCluster';
 import { MeasureSession } from './MeasureSession';
 import { MeasureSettingsButton } from './MeasureSettingsButton';
-import { Sheet } from './Sheet';
 
 const pad = (n: number, w: number) => String(Math.round(n)).padStart(w, '0');
 
@@ -16,8 +15,6 @@ export function MeasurePanel({ station, children }: { station: Station; children
   const ov = useOverlay('measure');
   const session = ov.isOpen;
   const countAtOpen = useRef<number | null>(null);
-  const list = useOverlay('poles');
-
   const appendPole = async (rec: PoleRecord) => {
     const cur = await db.stations.get(station.id);
     const ps = cur?.poles ?? [];
@@ -41,15 +38,15 @@ export function MeasurePanel({ station, children }: { station: Station; children
   }, [session, poles, k, station.id]);
 
   return (
-    <div className="card">
+    <div className="card measure-card">
       <div className="card-head">
         <h2>불연속면 측정</h2>
         <MeasureSettingsButton />
       </div>
+      {children}
       <button className="primary big-action" onClick={ov.open}>
         ◎ 측정 시작
       </button>
-      {children}
       {session && (
         <MeasureSession
           title={`${station.siteId} 불연속면 측정`}
@@ -62,42 +59,20 @@ export function MeasurePanel({ station, children }: { station: Station; children
         />
       )}
       {poles.length > 0 && (
-        <button className="tile nav-tile poles-tile" onClick={list.open}>
-          <span>
-            잰 면 <b>{poles.length}</b>개
-            <small>
-              최근{' '}
-              {poles
-                .slice(-3)
-                .reverse()
-                .map((p) => `${pad(p.dip, 2)}/${pad(p.dipDir, 3)}`)
-                .join(' · ')}
-            </small>
-          </span>
-          <strong>모두 보기 ›</strong>
-        </button>
-      )}
-      {list.isOpen && (
-        <Sheet
-          title={`잰 면 ${poles.length}개`}
-          footer={
-            <>
-              <button
-                className="link-danger"
-                disabled={!poles.length}
-                onClick={() => {
-                  if (confirm(`마지막 측정 #${poles.length} 을 지울까요?`)) void undoPole();
-                }}
-              >
-                마지막 값 지우기
-              </button>
-              <button className="primary big-action" onClick={list.close}>
-                완료
-              </button>
-            </>
-          }
-        >
-          <p className="muted">경사 / 경사방향</p>
+        <>
+          <div className="value-head">
+            <p className="value-title">
+              잰 면 <strong>{poles.length}</strong>개 <span className="muted">(경사 / 경사방향)</span>
+            </p>
+            <button
+              className="link-danger"
+              onClick={() => {
+                if (confirm(`마지막 측정 #${poles.length} 을 지울까요?`)) void undoPole();
+              }}
+            >
+              마지막 지우기
+            </button>
+          </div>
           <div className="value-list">
             {poles.map((p, i) => (
               <div className="value-chip" key={i}>
@@ -106,7 +81,7 @@ export function MeasurePanel({ station, children }: { station: Station; children
               </div>
             ))}
           </div>
-        </Sheet>
+        </>
       )}
     </div>
   );

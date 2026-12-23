@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { scrollTop } from './lib/scroll';
 import {
   HashRouter,
   Link,
@@ -24,7 +25,7 @@ import { HeaderProvider, useHeader } from './lib/headerContext';
 function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => {
-    window.scrollTo(0, 0);
+    scrollTop();
   }, [pathname]);
   return null;
 }

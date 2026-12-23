@@ -1487,3 +1487,38 @@ label.cell.select-tile { position: relative; }
   #step-1 .primary, #step-1 button { min-height: 40px; }
 }
 @media (max-height: 620px) { .app-body .card .hint { display: none; } }
+
+/* ── 화면 고정: 문서는 움직이지 않고, 넘칠 때만 본문 안에서 스크롤 ── */
+html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+#root, .app { height: 100%; min-height: 0; overflow: hidden; }
+.app-body { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.app-body > * { flex-shrink: 0; }
+/* ── 측정 카드: 남는 높이를 잰 면 목록이 쓴다 ── */
+.app-body > .measure-card { flex: 1 0 auto; display: flex; flex-direction: column; min-height: 0; flex-basis: 0; flex-shrink: 1; }
+.measure-card > * { flex-shrink: 0; }
+.measure-card .big-action { margin-top: 8px; }
+.measure-card .value-list { flex: 1 1 0; min-height: 52px; max-height: none; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+.measure-card .value-chip { font-size: 24px; padding: 8px 4px; }
+.value-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+.value-head p { margin: 0; }
+.value-head button { width: auto; min-height: 32px; padding: 2px 8px; }
+.slope-row { display: flex; gap: 6px; margin-top: 8px; }
+.slope-row button.nav-tile { flex: 1; margin: 0; min-width: 0; }
+.slope-row button.slope-manual { flex: 0 0 64px; width: 64px; margin: 0; padding: 2px; font-size: 14px; line-height: 1.2; }
+@media (max-height: 620px) {
+  .app-header .back, .app-header .home { min-height: 36px; height: 36px; width: 36px; }
+  .app-header-row { min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+  .app-body { padding-top: 6px; gap: 6px; padding-bottom: 72px; }
+  .sticky-bar { padding-top: 6px; }
+  .app-body > .nav-tile { min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
+  .main-tabs .main-tab { min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
+  .measure-card .card-head h2 { margin: 0; }
+  .measure-card button.link-btn { min-height: 22px; }
+  .measure-card .slope-row { margin-top: 4px; }
+  .measure-card .slope-row button.nav-tile, .measure-card .slope-row button.slope-manual { min-height: 42px; }
+  .measure-card .big-action { min-height: 52px; margin-top: 6px; }
+  .measure-card .value-head { margin: 3px 0; }
+  .measure-card .value-head button { min-height: 26px; }
+  .measure-card .value-list { gap: 5px; }
+  .measure-card .value-chip { font-size: 21px; padding: 3px 2px; }
+}

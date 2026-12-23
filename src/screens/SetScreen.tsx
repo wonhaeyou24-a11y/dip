@@ -1,3 +1,4 @@
+import { scrollTop } from '../lib/scroll';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -75,7 +76,7 @@ function SetBody() {
   const go = (n: number) => {
     flushAndRun(() => {
       setStep(Math.max(0, Math.min(STEPS.length - 1, n)));
-      window.scrollTo({ top: 0 });
+      scrollTop();
     });
   };
 

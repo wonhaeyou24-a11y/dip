@@ -1,3 +1,4 @@
+import { scrollTop } from '../lib/scroll';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -98,7 +99,7 @@ export function FacilityScreen() {
   const pick = (v: 'survey' | 'report') => {
     setView(v);
     sessionStorage.setItem(`dip.view.${fid}`, v);
-    window.scrollTo({ top: 0 });
+    scrollTop();
   };
 
   const setCountByStation = new Map<string, number>();
@@ -112,11 +113,7 @@ export function FacilityScreen() {
     const steps = stationSteps(st, sets.filter((x) => x.stationId === st.id), photoCounts.get(st.id) ?? 0);
     return { st, steps, next: steps.find((x) => !x.done), doneN: steps.filter((x) => x.done).length };
   });
-  const stationsDone = stProgress.filter((x) => !x.next).length;
-  const nextStation = stProgress.find((x) => x.next);
-  const soilsDone = soils.filter((x) => soilDone(x).done).length;
   const concreteState = concretes.map((c) => ({ c, photos: concretePhotos.get(c.id) ?? 0, ...concreteDone(c, concretePhotos.get(c.id) ?? 0) }));
-  const concretesDone = concreteState.filter((x) => x.done).length;
   const hasData = orderedStations.length + soils.length + concretes.length > 0;
   // 금회 조사 항목을 고르면 그 항목의 입력 버튼만 보인다(고르기 전에는 모두 보임)
   const plan = facility.plan ?? [];
@@ -213,44 +210,6 @@ export function FacilityScreen() {
 
       {view === 'survey' && (
       <>
-      <div className="card progress-card">
-        <h2>조사 진행</h2>
-        <p>
-          {[
-            (showStationBtn || orderedStations.length > 0) && ['측점', stationsDone, orderedStations.length],
-            soils.length > 0 && ['토양경도', soilsDone, soils.length],
-            (concretes.length > 0 || !showStationBtn) && ['콘크리트', concretesDone, concretes.length],
-          ]
-            .filter((x): x is [string, number, number] => !!x)
-            .map(([label, done, total], i) => (
-              <span key={label}>
-                {i > 0 ? ' · ' : ''}
-                {label} <strong>{done}/{total}</strong> 완료
-              </span>
-            ))}
-        </p>
-        {!showStationBtn && orderedStations.length === 0 ? (
-          <p className="muted" style={{ marginTop: 6 }}>
-            {concretes.length === 0 ? '아래 추가 단추로 조사점을 만드세요.' : concretesDone === concretes.length ? '추가한 조사점을 모두 마쳤습니다. 더 있으면 추가하세요.' : '아래 목록에서 입력 중인 조사점을 마저 입력하세요.'}
-          </p>
-        ) : orderedStations.length === 0 ? (
-          <p className="muted" style={{ marginTop: 6 }}>아래 [측점 추가]로 첫 측점을 시작하세요.</p>
-        ) : nextStation ? (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
-            <span>
-              다음에 할 일 <strong style={{ color: '#1f5fd1' }}>{nextStation.st.siteId} · {nextStation.next!.label}</strong>
-              <br />
-              <span className="muted">{nextStation.next!.hint}</span>
-            </span>
-            <Link to={`/f/${fid}/s/${nextStation.st.id}`} className="primary" style={{ flex: 'none', padding: '10px 16px', borderRadius: 10, textDecoration: 'none', color: '#fff', background: '#3b6cf6' }}>
-              가기
-            </Link>
-          </div>
-        ) : (
-          <p style={{ marginTop: 6 }}><strong style={{ color: '#0a7d3b' }}>모든 측점 조사를 마쳤습니다.</strong> 측점이 더 있으면 추가하세요.</p>
-        )}
-      </div>
-
       <PriorPanel facility={facility} counts={counts} />
 
       {showStationBtn && (
