@@ -71,6 +71,27 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
       {poles.length === 0 && <p className="muted">측정값이 없습니다. 측점의 [측정] 탭에서 먼저 재세요.</p>}
       {msg && <p className="muted">{msg}</p>}
 
+      {facility && (
+        <div className="an-inputs">
+          <p className="an-title">분석값 입력 (시설물 공통)</p>
+          <div className="grid3">
+            {(
+              [
+                ['friction', '마찰각 φ(°)'],
+                ['slopeDip', '사면 경사(°)'],
+                ['slopeDipDir', '경사방향(°)'],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key}>
+                {label}
+                <input inputMode="decimal" defaultValue={an[key] ?? ''} onBlur={(e) => setAn(key, e.target.value)} />
+              </label>
+            ))}
+          </div>
+          <p className="muted">사면 경사·경사방향은 측점에 사면 방향이 없을 때만 쓰입니다.</p>
+        </div>
+      )}
+
       {poles.length > 0 && (
         <>
           <button className="primary" style={{ marginTop: 10 }} onClick={() => auto()}>
@@ -195,26 +216,6 @@ export function PoleCluster({ station, facility }: { station: Station; facility?
             </button>
           </details>
         </>
-      )}
-      {facility && (
-        <details style={{ marginTop: 8 }}>
-          <summary className="muted">분석값 입력 (시설물 공통)</summary>
-          <div className="rows">
-            {(
-              [
-                ['friction', '마찰각 φ(°)'],
-                ['slopeDip', '사면 경사(°)'],
-                ['slopeDipDir', '사면 경사방향(°)'],
-              ] as const
-            ).map(([key, label]) => (
-              <div className="row" key={key}>
-                <span className="row-label">{label}</span>
-                <input inputMode="decimal" defaultValue={an[key] ?? ''} onBlur={(e) => setAn(key, e.target.value)} />
-              </div>
-            ))}
-          </div>
-          <p className="muted">측점에 사면 방향이 없을 때만 쓰입니다.</p>
-        </details>
       )}
     </div>
   );
