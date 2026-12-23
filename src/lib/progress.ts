@@ -25,16 +25,6 @@ export function stationSteps(st: Station, sets: DiscontinuitySet[], photoCount: 
   ];
 }
 
-/** 절리군 조사 4단계 진행 (절리군 화면) */
-export function setSteps(set: DiscontinuitySet, photoCount: number): StepInfo[] {
-  return [
-    { n: 1, label: '대표면 찾기', done: !!set.orientation, hint: set.orientation ? `${pad(set.orientation.dip, 2)}/${pad(set.orientation.dipDirection, 3)}` : '방향을 측정하거나 입력하세요' },
-    { n: 2, label: '대표면 사진', done: photoCount > 0, hint: photoCount ? `${photoCount}장` : '대표면 사진을 찍으세요' },
-    { n: 3, label: '간격', done: !!set.spacing, hint: set.spacing ? '입력됨' : '간격을 고르세요' },
-    { n: 4, label: '상세 절리상태', done: !!set.condition?.complete, hint: set.condition?.complete ? `점수 ${set.condition.score}` : '①~⑤ 단계를 모두 고르세요' },
-  ];
-}
-
 /** 토양경도 조사점 진행 */
 export function soilDone(sp: SoilPoint): { done: boolean; n: number } {
   const n = sp.hardnessValues?.filter((x) => Number.isFinite(x)).length ?? 0;

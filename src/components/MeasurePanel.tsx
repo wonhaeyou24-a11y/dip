@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useOverlay } from '../lib/nav';
 import { db, updateStation, type PoleRecord, type Station } from '../db/db';
 import { clusterPoles, recomputeSets } from '../lib/setCluster';
@@ -7,7 +7,7 @@ import { MeasureSession } from './MeasureSession';
 const pad = (n: number, w: number) => String(Math.round(n)).padStart(w, '0');
 
 /** 현장용 불연속면 측정 — 재고, 잰 값을 크게 확인하는 것까지만. 분류·해석은 분석 화면에서 한다. */
-export function MeasurePanel({ station }: { station: Station }) {
+export function MeasurePanel({ station, children }: { station: Station; children?: ReactNode }) {
   const poles: PoleRecord[] = useMemo(() => station.poles ?? [], [station.poles]);
   const k = station.poleK ?? 3;
   const sets = useMemo(() => recomputeSets(poles, poles.map((_, i) => station.poleLabels?.[i] ?? -1), k), [poles, station.poleLabels, k]);
@@ -59,6 +59,7 @@ export function MeasurePanel({ station }: { station: Station }) {
       <button className="primary big-action" onClick={ov.open}>
         ◎ 측정 시작
       </button>
+      {children}
       {session && (
         <MeasureSession
           title={`${station.siteId} 불연속면 측정`}

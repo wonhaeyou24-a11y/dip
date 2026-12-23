@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CompassDial } from './CompassDial';
+import { Sheet } from './Sheet';
+import { useOverlay } from '../lib/nav';
 import type { SetOrientation } from '../db/db';
 import { clampDeclination, DEFAULT_DECLINATION_KR } from '../lib/sensors/declination';
 import { combineSamples, formatDipDipDir, type MeasurementResult } from '../lib/sensors/orientation';
@@ -28,12 +30,18 @@ interface Props {
   onChange: (o: SetOrientation) => void;
   /** 전차 방향(경사/경사방향): 연하게 보여 주고 [전차와 같음]으로 채울 수 있다 */
   prior?: { dip: number; dipDir: number };
+  /** 전체 화면 측정창 제목 */
+  title?: string;
+  /** 좁게 보이기 (값 한 줄 + 단추) */
+  compact?: boolean;
 }
 
 type Mode = 'idle' | 'sensor' | 'manual';
 
-export function OrientationField({ value, onChange, prior }: Props) {
+export function OrientationField({ value, onChange, prior, title = '방향 측정', compact }: Props) {
   const [mode, setMode] = useState<Mode>('idle');
+  const sheet = useOverlay('ori');
+  const sheetWasOpen = useRef(false);
   const [declination, setDeclination] = useState(value?.declinationApplied ?? DEFAULT_DECLINATION_KR);
 
   const [perm, setPerm] = useState<SensorPermission | 'idle'>('idle');
@@ -83,6 +91,7 @@ export function OrientationField({ value, onChange, prior }: Props) {
   }, [perm, mode, currentWindow]);
 
   const startSensor = useCallback(async () => {
+    sheet.open();
     setMode('sensor');
     setLive(null);
     setHeading(null);
@@ -96,13 +105,26 @@ export function OrientationField({ value, onChange, prior }: Props) {
         bufRef.current.push({ s, t: Date.now() });
       });
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheet.open]);
 
   const cancel = useCallback(() => {
     stopSensor();
     setMode('idle');
     setPerm('idle');
-  }, [stopSensor]);
+    sheet.close();
+  }, [stopSensor, sheet.close]);
+
+  // 폰 뒤로가기로 창을 닫으면 센서도 끈다
+  useEffect(() => {
+    if (sheet.isOpen) sheetWasOpen.current = true;
+    else if (sheetWasOpen.current) {
+      sheetWasOpen.current = false;
+      stopSensor();
+      setMode((m) => (m === 'sensor' ? 'idle' : m));
+      setPerm('idle');
+    }
+  }, [sheet.isOpen, stopSensor]);
 
   /** 저장 — 현재 보이는 값을 그대로 채택 */
   const saveNow = useCallback(() => {
@@ -119,7 +141,8 @@ export function OrientationField({ value, onChange, prior }: Props) {
     });
     setMode('idle');
     setPerm('idle');
-  }, [currentWindow, onChange, stopSensor]);
+    sheet.close();
+  }, [currentWindow, onChange, stopSensor, sheet.close]);
 
   const saveManual = useCallback(() => {
     const dip = Math.max(0, Math.min(90, parseFloat(mDip)));
@@ -143,10 +166,14 @@ export function OrientationField({ value, onChange, prior }: Props) {
         {value ? (
           <div className="ori-current">
             <span className="ori-code">{formatDipDipDir(value)}</span>
-            <span className="muted">
-              경사 {value.dip}° / 경사방향 {value.dipDirection}° / 주향 {value.strike}°
-            </span>
-            <span className="pill">{value.method === 'sensor' ? '센서' : '수동'}</span>
+            {!compact && (
+              <>
+                <span className="muted">
+                  경사 {value.dip}° / 경사방향 {value.dipDirection}° / 주향 {value.strike}°
+                </span>
+                <span className="pill">{value.method === 'sensor' ? '센서' : '수동'}</span>
+              </>
+            )}
           </div>
         ) : (
           <p className="muted">방향성 미측정</p>
@@ -204,77 +231,44 @@ export function OrientationField({ value, onChange, prior }: Props) {
     );
   }
 
-  // ── sensor (실시간 나침반) ──
+  // ── sensor (실시간 나침반): 전체 화면 한 장 ──
   return (
-    <div>
+    <Sheet
+      title={title}
+      className="measure-full"
+      footer={
+        <button className="primary big-action" onClick={live ? saveNow : cancel}>
+          {live ? '저장' : '닫기 (센서 값 없음)'}
+        </button>
+      }
+    >
       {!isSecureContextOk() && <div className="warn">HTTPS(또는 localhost)에서만 센서가 동작합니다.</div>}
       {perm === 'denied' && <div className="warn">센서 권한이 거부되었습니다. 브라우저 설정에서 허용하세요.</div>}
 
       {perm === 'granted' && (
-        <>
-          <CompassDial
-            dip={live?.orientation.dip ?? null}
-            dipDirection={live?.orientation.dipDirection ?? null}
-            heading={heading}
-            quality={live?.quality.rating ?? null}
-          />
-
-          <div className="readout" style={{ marginTop: 6 }}>
-            <div>
-              <div className="val">{live ? Math.round(live.orientation.dip) : '–'}</div>
-              <div className="lab">경사 °</div>
-            </div>
-            <div>
-              <div className="val">
-                {live ? Math.round(live.orientation.dipDirection).toString().padStart(3, '0') : '–'}
-              </div>
-              <div className="lab">경사방향 °</div>
-            </div>
-            <div>
-              <div className="val">
-                {live ? Math.round(live.orientation.strike).toString().padStart(3, '0') : '–'}
-              </div>
-              <div className="lab">주향 °</div>
-            </div>
-          </div>
-
-          <p className="muted" style={{ textAlign: 'center', marginTop: 8 }}>
-            {!live ? '센서 데이터 대기 중… (폰을 면에 밀착)' : `편차 ${live.quality.spreadDeg}°`}
-          </p>
-          {sawRelative && (
-            <div className="warn">이 기기는 절대방위(나침반) 미지원 — 경사방향 신뢰불가.</div>
-          )}
-
-          <div className="btn-row" style={{ marginTop: 10 }}>
-            <button className="ghost" onClick={cancel}>
-              취소
-            </button>
-            <button className="primary" onClick={saveNow} disabled={!live}>
-              저장
-            </button>
-          </div>
-
-          <details style={{ marginTop: 10 }}>
-            <summary className="muted">자기편각 설정</summary>
-            <div className="field" style={{ marginTop: 8 }}>
-              <label>자기편각 (°, 서편각 −)</label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                value={declination}
-                onChange={(e) => setDeclination(clampDeclination(parseFloat(e.target.value)))}
-              />
-            </div>
-          </details>
-        </>
+        <CompassDial mini={false} dip={live?.orientation.dip ?? null} dipDirection={live?.orientation.dipDirection ?? null} heading={heading} quality={live?.quality.rating ?? null} />
       )}
-
-      {perm !== 'granted' && (
-        <button className="ghost" style={{ marginTop: 12, width: '100%' }} onClick={cancel}>
-          취소
-        </button>
-      )}
-    </div>
+      <div className="readout">
+        <div>
+          <div className="val">{live ? Math.round(live.orientation.dip) : '–'}</div>
+          <div className="lab">경사 °</div>
+        </div>
+        <div>
+          <div className="val">{live ? Math.round(live.orientation.dipDirection).toString().padStart(3, '0') : '–'}</div>
+          <div className="lab">경사방향 °</div>
+        </div>
+      </div>
+      <p className="measure-line">
+        {!live ? '센서 데이터 대기 중… (폰을 면에 밀착)' : `편차 ${live.quality.spreadDeg}° · 주향 ${Math.round(live.orientation.strike).toString().padStart(3, '0')}`}
+      </p>
+      {sawRelative && <div className="warn">이 기기는 절대방위(나침반) 미지원 — 경사방향 신뢰불가.</div>}
+      <details>
+        <summary>자기편각 설정</summary>
+        <div className="field">
+          <label>자기편각 (°, 서편각 −)</label>
+          <input type="number" inputMode="decimal" step="0.1" value={declination} onChange={(e) => setDeclination(clampDeclination(parseFloat(e.target.value)))} />
+        </div>
+      </details>
+    </Sheet>
   );
 }

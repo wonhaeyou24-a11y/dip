@@ -94,6 +94,7 @@ export function SoilScreen() {
           </div>
         </div>
         <MultiValueInput
+          title="토양경도"
           priorValues={pr?.values}
           count={10}
           values={sp.hardnessValues ?? []}
@@ -181,8 +182,6 @@ export function SoilScreen() {
           </div>
         </div>
       </div>
-      </details>
-
       <div className="card">
         <h2>위치 (GPS)</h2>
         <p className="muted">{gpsBusy ? '측정 중…' : formatGps(sp.gps)}</p>
@@ -191,6 +190,7 @@ export function SoilScreen() {
           {sp.gps ? 'GPS 다시 측정' : 'GPS 측정'}
         </button>
       </div>
+      </details>
 
       <StickyBar>
         <button className="primary" onClick={goParent}>

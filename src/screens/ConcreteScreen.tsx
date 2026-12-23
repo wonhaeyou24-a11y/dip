@@ -58,22 +58,25 @@ export function ConcreteScreen() {
     <>
       <div className="card">
         <h2>반발경도 R ({CONCRETE_READINGS}개)</h2>
-        <div className="rows" style={{ marginBottom: 8 }}>
-          <div className="row">
-            <span className="row-label">타격방향</span>
-            <select value={cp.reboundAngle ?? 0} onChange={(e) => save({ reboundAngle: Number(e.target.value) })}>
-              <option value={0}>수평 (0°)</option>
-              <option value={-45}>아래쪽 45° (-45°)</option>
-              <option value={-90}>아래쪽 수직 (-90°)</option>
-              <option value={45}>위쪽 45° (+45°)</option>
-              <option value={90}>위쪽 수직 (+90°)</option>
-            </select>
-          </div>
-        </div>
         <MultiValueInput
+          title="반발경도 R"
           count={CONCRETE_READINGS}
           values={cp.reboundValues ?? []}
           onChange={(v) => save({ reboundValues: v })}
+          top={
+            <div className="pad-opts">
+              <label>
+                타격방향
+                <select value={cp.reboundAngle ?? 0} onChange={(e) => save({ reboundAngle: Number(e.target.value) })}>
+                  <option value={0}>수평 (0°)</option>
+                  <option value={-45}>아래 45°</option>
+                  <option value={-90}>아래 90°</option>
+                  <option value={45}>위 45°</option>
+                  <option value={90}>위 90°</option>
+                </select>
+              </label>
+            </div>
+          }
         />
         <p className="hint">추정강도는 사무실(데스크)에서 재령·설계강도를 넣어 계산합니다.</p>
       </div>
@@ -133,8 +136,6 @@ export function ConcreteScreen() {
           </div>
         </div>
       </div>
-      </details>
-
       <div className="card">
         <h2>위치 (GPS)</h2>
         <p className="muted">{gpsBusy ? '측정 중…' : formatGps(cp.gps)}</p>
@@ -143,6 +144,7 @@ export function ConcreteScreen() {
           {cp.gps ? 'GPS 다시 측정' : 'GPS 측정'}
         </button>
       </div>
+      </details>
 
       <StickyBar>
         <button className="primary" onClick={goParent}>

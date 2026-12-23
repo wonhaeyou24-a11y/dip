@@ -6,6 +6,8 @@ interface Props {
   heading?: number | null;
   quality?: 'good' | 'fair' | 'poor' | null;
   size?: number;
+  /** 아래의 작은 방위 나침반 (한 화면 측정창에서는 뺀다) */
+  mini?: boolean;
 }
 
 const RED = '#e11d2e';
@@ -21,7 +23,7 @@ function toXY(cx: number, cy: number, r: number, deg: number): [number, number] 
 }
 
 /** 방향성(경사/경사방향)을 나침반 형태로 표시 — 크로스바=주향, 스템=경사방향(길이=경사크기) */
-export function CompassDial({ dip, dipDirection, heading, quality, size = 240 }: Props) {
+export function CompassDial({ dip, dipDirection, heading, quality, size = 240, mini = true }: Props) {
   const ticks = useMemo(() => {
     const els: React.ReactNode[] = [];
     for (let d = 0; d < 360; d += 10) {
@@ -81,9 +83,10 @@ export function CompassDial({ dip, dipDirection, heading, quality, size = 240 }:
 
   return (
     <svg
-      viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+      viewBox={`0 0 ${VIEW_W} ${mini ? VIEW_H : CY + R + 10}`}
       width="100%"
-      style={{ maxWidth: size, display: 'block', margin: '0 auto' }}
+      className={mini ? undefined : 'dial-fit'}
+      style={{ maxWidth: mini ? size : undefined, display: 'block', margin: '0 auto' }}
     >
       <circle
         cx={CX}
@@ -117,6 +120,8 @@ export function CompassDial({ dip, dipDirection, heading, quality, size = 240 }:
       )}
 
       {/* 참고용 미니 나침반: 폰이 향한 방위 */}
+      {mini && (
+      <>
       <circle
         cx={mx}
         cy={my}
@@ -132,6 +137,8 @@ export function CompassDial({ dip, dipDirection, heading, quality, size = 240 }:
       <text x={mx} y={my + mr + 16} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--text-2)">
         {hd != null ? `${Math.round(hd)}°` : '–'}
       </text>
+      </>
+      )}
     </svg>
   );
 }

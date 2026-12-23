@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CompassDial } from './CompassDial';
+import { Sheet } from './Sheet';
 import { DEFAULT_DECLINATION_KR, clampDeclination } from '../lib/sensors/declination';
 import { combineSamples, type MeasurementResult } from '../lib/sensors/orientation';
 import {
@@ -84,7 +85,6 @@ interface Props {
 export function MeasureSession({ title, mode, poles = [], sets = [], target, targetLabel, onAdd, onUndo, onClose }: Props) {
   const { perm, live, heading } = useLiveOrientation(true);
   const [flash, setFlash] = useState('');
-  const [manual, setManual] = useState({ dip: '', dir: '' });
   const cur: Pole | null = live ? { dip: live.orientation.dip, dipDir: live.orientation.dipDirection } : null;
   const diff = cur && target ? planeAngle(cur, target) : null;
   const near = cur && sets.length ? sets.map((s, i) => ({ i, a: s.count ? planeAngle(cur, s) : 999 })).sort((x, y) => x.a - y.a)[0] : null;
@@ -104,18 +104,35 @@ export function MeasureSession({ title, mode, poles = [], sets = [], target, tar
   }, [flash]);
 
   const found = diff !== null && diff <= 10;
+  const footer =
+    mode === 'measure' ? (
+      <>
+        <button className="primary big-action" onClick={record} disabled={!cur}>
+          측정 저장 #{poles.length + 1}
+        </button>
+        <div className="btn-row">
+          <button className="ghost" onClick={onUndo} disabled={!poles.length || !onUndo}>
+            방금 값 취소
+          </button>
+          <button className="primary" onClick={onClose}>
+            완료
+          </button>
+        </div>
+      </>
+    ) : (
+      <button className="primary big-action" onClick={onClose}>
+        완료
+      </button>
+    );
   return (
-    <div className="measure-full" style={{ position: 'fixed', inset: 0, zIndex: 3000, background: found ? '#0f5132' : 'var(--bg, #fff)', color: found ? '#fff' : 'inherit', overflowY: 'auto', overflowX: 'hidden', padding: '16px 16px calc(110px + env(safe-area-inset-bottom))' }}>
-      <div style={{ textAlign: 'center' }}>
-        <strong>{title}</strong>
-      </div>
+    <Sheet title={title} footer={footer} className={`measure-full${found ? ' found' : ''}`}>
       {!isSecureContextOk() && <div className="warn">HTTPS(또는 localhost)에서만 센서가 동작합니다.</div>}
       {perm === 'denied' && <div className="warn">센서 권한이 거부되었습니다. 브라우저 설정에서 허용하세요.</div>}
-      {!isOrientationSupported() && <div className="warn">이 기기는 방향 센서를 지원하지 않습니다. 아래에서 직접 입력하세요.</div>}
+      {!isOrientationSupported() && <div className="warn">이 기기는 방향 센서를 지원하지 않습니다. 측정 탭의 [숫자로 직접 입력]을 쓰세요.</div>}
       {perm === 'granted' && (
-        <CompassDial dip={live?.orientation.dip ?? null} dipDirection={live?.orientation.dipDirection ?? null} heading={heading} quality={live?.quality.rating ?? null} />
+        <CompassDial mini={false} dip={live?.orientation.dip ?? null} dipDirection={live?.orientation.dipDirection ?? null} heading={heading} quality={live?.quality.rating ?? null} />
       )}
-      <div className="readout" style={{ marginTop: 6 }}>
+      <div className="readout">
         <div>
           <div className="val">{cur ? Math.round(cur.dip) : '–'}</div>
           <div className="lab">경사 °</div>
@@ -127,77 +144,33 @@ export function MeasureSession({ title, mode, poles = [], sets = [], target, tar
       </div>
 
       {mode === 'find' && target && (
-        <div style={{ textAlign: 'center', margin: '12px 0' }}>
+        <div style={{ textAlign: 'center' }}>
           <div>
             찾는 면: <strong>{targetLabel}</strong> {pad(target.dip, 2)}/{pad(target.dipDir, 3)}
           </div>
           <div style={{ fontSize: 28, fontWeight: 700, marginTop: 6 }}>
             {diff === null ? '폰을 면에 밀착하세요' : found ? `✔ 이 면입니다 (${diff.toFixed(0)}° 차이)` : `${diff.toFixed(0)}° 차이`}
           </div>
-          {diff !== null && !found && <div className="muted">10° 이내로 맞추면 초록색으로 바뀝니다. 다른 면으로 옮겨 보세요.</div>}
+          {diff !== null && !found && <div>10° 이내로 맞추면 초록색으로 바뀝니다.</div>}
         </div>
       )}
 
       {mode === 'measure' && (
         <>
-          {near && near.a < 999 && (
-            <p style={{ textAlign: 'center', margin: '8px 0' }}>
-              지금 면은 <strong>절리군 {near.i + 1}</strong> 에 가장 가깝습니다 ({near.a.toFixed(0)}°)
+          {live && <p className="measure-line">편차 {live.quality.spreadDeg}°{near && near.a < 999 ? ` · 절리군 ${near.i + 1} 에 가까움 (${near.a.toFixed(0)}°)` : ''}</p>}
+          {flash && <p className="measure-line ok">{flash}</p>}
+          {poles.length > 0 && (
+            <p className="measure-recent">
+              최근{' '}
+              {poles
+                .map((p, i) => `#${i + 1} ${pad(p.dip, 2)}/${pad(p.dipDir, 3)}`)
+                .slice(-3)
+                .reverse()
+                .join(' · ')}
             </p>
           )}
-          {flash && <p style={{ textAlign: 'center', color: '#0a7d3b' }}>{flash}</p>}
-          <details style={{ marginTop: 10 }}>
-            <summary>직접 입력</summary>
-            <div className="row-inline" style={{ gap: 6 }}>
-              <input inputMode="decimal" placeholder="경사" value={manual.dip} onChange={(e) => setManual({ ...manual, dip: e.target.value })} style={{ width: 70 }} />
-              <input inputMode="decimal" placeholder="경사방향" value={manual.dir} onChange={(e) => setManual({ ...manual, dir: e.target.value })} style={{ width: 90 }} />
-              <button
-                onClick={() => {
-                  const d = parseFloat(manual.dip), dd = parseFloat(manual.dir);
-                  if (Number.isFinite(d) && Number.isFinite(dd) && d >= 0 && d <= 90 && dd >= 0 && dd <= 360) {
-                    onAdd?.(d, dd % 360);
-                    setManual({ dip: '', dir: '' });
-                  }
-                }}
-              >
-                추가
-              </button>
-            </div>
-          </details>
-          <div style={{ marginTop: 12 }}>
-            <strong>측정 {poles.length}개</strong>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-              {poles.map((p, i) => (
-                <span key={i} className="pill">
-                  #{i + 1} {pad(p.dip, 2)}/{pad(p.dipDir, 3)}
-                </span>
-              ))}
-            </div>
-          </div>
         </>
       )}
-      {/* 화면 아래 고정 버튼 — 현장에서 한 손 엄지로 누르기 쉽게 (기존 아래 버튼을 대신한다) */}
-      <div className="sticky-bar" style={{ zIndex: 3100 }}>
-        {mode === 'measure' ? (
-          <>
-            {poles.length > 0 && onUndo && (
-              <button className="ghost" style={{ flex: 1 }} onClick={onUndo}>
-                취소
-              </button>
-            )}
-            <button className="primary" style={{ flex: 2, fontSize: 18, padding: '14px 0' }} onClick={record} disabled={!cur}>
-              측정 저장 #{poles.length + 1}
-            </button>
-            <button className="ghost" style={{ flex: 1 }} onClick={onClose}>
-              완료
-            </button>
-          </>
-        ) : (
-          <button className="primary" style={{ fontSize: 18, padding: '14px 0' }} onClick={onClose}>
-            닫기
-          </button>
-        )}
-      </div>
-    </div>
+    </Sheet>
   );
 }

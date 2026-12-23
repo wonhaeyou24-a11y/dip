@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { MultiValueInput } from '../components/MultiValueInput';
-import { compareOrientation, matchPriorRebound, matchPriorReboundSummary, matchPriorSet, priorDiscontinuityRecords, priorSetText, seepageFromText } from '../lib/prior';
-import { useGoParent } from '../lib/nav';
+import { NumberPad } from '../components/NumberPad';
+import { WheelSheet } from '../components/WheelSheet';
+import { Sheet } from '../components/Sheet';
+import { useGoParent, useOverlay } from '../lib/nav';
+import { compareOrientation, matchPriorRebound, matchPriorReboundSummary, matchPriorSet, priorDiscontinuityRecords, seepageFromText } from '../lib/prior';
 import { stationSteps } from '../lib/progress';
 import { MeasurePanel } from '../components/MeasurePanel';
 import { saveStationSets } from '../lib/stationSets';
@@ -14,7 +16,6 @@ import { STATION_PHOTO_CATEGORIES } from '../db/db';
 import {
   createSet,
   db,
-  deleteSetCascade,
   setStationLocationPart,
   updateStation,
   type DiscontinuitySet,
@@ -22,7 +23,7 @@ import {
 } from '../db/db';
 import { formatGps, getCurrentGps } from '../lib/geo';
 import { useHeaderSubtitle } from '../lib/headerContext';
-import { SITE_IDS, SLOPE_POSITIONS, type SlopePosition } from '../lib/labels';
+import { SITE_IDS, SLOPE_POSITIONS, valueStats, type SlopePosition } from '../lib/labels';
 import { formatDipDipDir } from '../lib/sensors/orientation';
 import { SEEPAGE_CLASSES, SEEPAGE_LABELS, type SeepageClass } from '../lib/scoring/condition';
 
@@ -37,6 +38,9 @@ export function StationScreen() {
   const { fid = '', sid = '' } = useParams();
   const navigate = useNavigate();
   const goParent = useGoParent(`/f/${fid}`);
+  const seepSheet = useOverlay('seep');
+  const blockSheet = useOverlay('block');
+  const reboundSheet = useOverlay('rebound');
 
   const station = useLiveQuery(() => db.stations.get(sid), [sid]);
   const facility = useLiveQuery(() => db.facilities.get(fid), [fid]);
@@ -108,6 +112,13 @@ export function StationScreen() {
 
   const steps = stationSteps(st, sets, photoCount);
   const cur = tab ?? 'measure';
+  const rb = valueStats(st.reboundValues ?? []);
+  const block = st.blockSize;
+  const hasBlock = !!(block && (block.x || block.y || block.z));
+  const saveBlock = (v: number[]) => {
+    const [x, y, z] = [0, 1, 2].map((i) => (Number.isFinite(v[i]) && v[i] > 0 ? v[i] : 0));
+    void save({ blockSize: x || y || z ? { x, y, z } : undefined });
+  };
   const tabDone = (t: Tab) => steps.filter((x) => x.tab === t).every((x) => x.done);
   const gpsText = gpsBusy ? '위치 측정 중…' : gpsErr ? '위치 실패' : st.gps ? `위치 ±${Math.round(st.gps.accuracy)}m` : '위치 없음';
 
@@ -218,55 +229,38 @@ export function StationScreen() {
 
       {cur === 'measure' && (
         <>
-          <MeasurePanel station={st} />
-          <SlopeStep station={st} />
+          <MeasurePanel station={st}>
+            <SlopeStep station={st} />
+          </MeasurePanel>
         </>
       )}
 
       {cur === 'survey' && (
       <>
       <div className="card">
-        <h2>절리상태 ({sets.length}개 절리군)</h2>
+        <h2>절리상태 ({sets.filter((x) => x.condition.complete).length}/{sets.length} 완료)</h2>
         {sets.length === 0 && (st.poles?.length ?? 0) === 0 && <p className="muted">[측정] 탭에서 면을 재면 절리군을 만들 수 있습니다.</p>}
         {sets.length === 0 && (st.poles?.length ?? 0) > 0 && (
           <button className="primary big-action" onClick={() => void saveStationSets(sid)}>
             측정값으로 절리군 만들기
           </button>
         )}
-        <div className="list">
-          {sets.map((s) => (
-            <div className="list-item" key={s.id}>
-              <Link to={`/f/${fid}/s/${sid}/set/${s.id}`} className="list-main">
-                <strong>
+        {sets.map((s) => {
+          const pr = facility?.prior ? matchPriorSet(facility.prior, st.siteId, s.name) : null;
+          const cmp = pr ? compareOrientation(pr, s.orientation) : null;
+          return (
+            <Link className="tile" key={s.id} to={`/f/${fid}/s/${sid}/set/${s.id}`}>
+              <span className="tile-main">
+                <b>{s.orientation ? formatDipDipDir(s.orientation) : '미측정'}</b>
+                <small>
                   {s.name} · {s.dtype}
-                </strong>
-                <span className="value-big">{s.orientation ? formatDipDipDir(s.orientation) : '방향성 미측정'}</span>
-                <span className="muted">
-                  {s.condition.complete ? `절리상태 ${s.condition.score}` : '절리상태 미완'}
-                  {facility?.prior && (() => {
-                    const pr = matchPriorSet(facility.prior, st.siteId, s.name);
-                    if (!pr) return <span className="tag-prior added">추가 조사</span>;
-                    const c = compareOrientation(pr, s.orientation);
-                    return (
-                      <span className={`tag-prior ${c === 'changed' ? 'changed' : c === 'same' ? 'same' : ''}`}>
-                        전차 {priorSetText(pr)}
-                        {c === 'same' ? ' · 같음' : c === 'changed' ? ' · 변경' : ''}
-                      </span>
-                    );
-                  })()}
-                </span>
-              </Link>
-              <button
-                className="link-danger"
-                onClick={() => {
-                  if (confirm(`절리군 "${s.name}"을(를) 삭제합니다.\n입력한 절리상태와 사진도 함께 지워지며 되돌릴 수 없습니다.`)) void deleteSetCascade(s.id);
-                }}
-              >
-                삭제
-              </button>
-            </div>
-          ))}
-        </div>
+                  {facility?.prior && (pr ? (cmp === 'changed' ? ' · 전차와 다름' : cmp === 'same' ? ' · 전차와 같음' : ' · 전차 있음') : ' · 추가 조사')}
+                </small>
+              </span>
+              <strong className={s.condition.complete ? 'done' : ''}>{s.condition.complete ? `완료 ${s.condition.score}점` : '입력 ›'}</strong>
+            </Link>
+          );
+        })}
         <details style={{ marginTop: 8 }}>
           <summary>절리군 직접 추가</summary>
           <button
@@ -283,57 +277,31 @@ export function StationScreen() {
       </div>
 
       <div className="card">
-        <h2>누수 · 암괴 · 반발경도</h2>
-        <div className="rows">
-          <div className="row">
-            <span className="row-label">누수 상태</span>
-            <select
-              value={st.seepage ?? ''}
-              onChange={(e) => save({ seepage: (e.target.value || null) as SeepageClass | null })}
-            >
-              <option value="">{prSeep ? `선택 (전차 ${SEEPAGE_LABELS[prSeep]})` : '선택'}</option>
-              {SEEPAGE_CLASSES.map((c) => (
-                <option key={c} value={c}>
-                  {SEEPAGE_LABELS[c]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="row">
-            <span className="row-label">암괴크기 (m)</span>
-            <span className="row-inline">
-              {(['x', 'y', 'z'] as const).map((k) => (
-                <input
-                  key={`${k}-${st.blockSize?.[k] || ''}`}
-                  className="w-xs"
-                  type="number"
-                  inputMode="decimal"
-                  placeholder={prSite?.blockSize ? String(prSite.blockSize[k]) : k}
-                  defaultValue={st.blockSize?.[k] || ''}
-                  onBlur={(e) => {
-                    // 입력한 칸만 바꾼다 — 안 쓴 칸은 0 이 아니라 빈칸으로 남는다 (빈칸=미입력, 0 은 저장하지 않음)
-                    const cur = st.blockSize ?? { x: 0, y: 0, z: 0 };
-                    const v = num(e.target.value);
-                    const next = { ...cur, [k]: v && v > 0 ? v : 0 };
-                    save({ blockSize: next.x || next.y || next.z ? next : undefined });
-                  }}
-                />
-              ))}
-            </span>
-          </div>
-        </div>
-
+        <h2>측점 공통</h2>
+        <button className="tile" onClick={seepSheet.open}>
+          <span>누수</span>
+          <strong>{st.seepage ? SEEPAGE_LABELS[st.seepage] : '고르기 ›'}</strong>
+        </button>
+        <button className="tile" onClick={blockSheet.open}>
+          <span>암괴크기 (m)</span>
+          <strong>{hasBlock ? `${block!.x || '-'}×${block!.y || '-'}×${block!.z || '-'}` : '입력 ›'}</strong>
+        </button>
+        <button className="tile" onClick={reboundSheet.open}>
+          <span>반발경도</span>
+          <strong>{rb.n ? `${rb.n}/20 · 평균 ${rb.mean}` : '입력 ›'}</strong>
+        </button>
         {prSite && (prSeep || prSite.blockSize) && (
           <p className="ori-prior">
             전차{prSeep ? ` 누수 ${SEEPAGE_LABELS[prSeep]}` : ''}
             {prSite.blockSize ? ` · 암괴크기 ${prSite.blockSize.x}×${prSite.blockSize.y}×${prSite.blockSize.z}m` : ''}
+            {prSite.strength ? ` · 강도 ${prSite.strength}` : ''}
             <button
               className="ghost"
               style={{ marginLeft: 8, width: 'auto', padding: '6px 10px' }}
               onClick={() =>
                 save({
                   ...(prSeep && !st.seepage ? { seepage: prSeep } : {}),
-                  ...(prSite.blockSize && !(st.blockSize && (st.blockSize.x || st.blockSize.y || st.blockSize.z)) ? { blockSize: prSite.blockSize } : {}),
+                  ...(prSite.blockSize && !hasBlock ? { blockSize: prSite.blockSize } : {}),
                 })
               }
             >
@@ -341,52 +309,81 @@ export function StationScreen() {
             </button>
           </p>
         )}
-        {prSite?.strength && <p className="ori-prior">전차 강도 {prSite.strength}</p>}
-        <h3 className="subhead">반발경도 R (20개)</h3>
-        {prSum && (
-          <p className="muted" style={{ marginBottom: 6 }}>
-            전차 {prSum.section} {prSum.label} · 반발경도 {prSum.min ?? '-'}~{prSum.max ?? '-'} (평균 {prSum.avg ?? '-'}){prSum.strength ? ` · 추정강도 ${prSum.strength}MPa` : ''}{prSum.cls ? ` · ${prSum.cls}` : ''}
-            {rbOut ? ` — 전차 범위 밖 ${rbOut}개 확인` : ''}
-          </p>
-        )}
-        {prRebound && (
-          <p className="muted" style={{ marginBottom: 6 }}>
-            전차 {prRebound.label} 반발경도 {prRebound.values.length}개 — 같은 값이면 그대로 두고, 달라진 칸만 고쳐 쓰세요.
-          </p>
-        )}
-        <div className="rows" style={{ marginBottom: 8 }}>
-          <div className="row">
-            <span className="row-label">타격방향</span>
-            <select
-              value={st.reboundAngle ?? 0}
-              onChange={(e) => save({ reboundAngle: Number(e.target.value) })}
-            >
-              <option value={0}>수평 (0°)</option>
-              <option value={-45}>아래쪽 45° (-45°)</option>
-              <option value={-90}>아래쪽 수직 (-90°)</option>
-              <option value={45}>위쪽 45° (+45°)</option>
-              <option value={90}>위쪽 수직 (+90°)</option>
-            </select>
-          </div>
-          <div className="row">
-            <span className="row-label">암석 단위중량</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              placeholder="25 (kN/㎥)"
-              value={st.rockDensity ?? ''}
-              onChange={(e) => save({ rockDensity: e.target.value === '' ? undefined : Number(e.target.value) })}
-            />
-          </div>
-        </div>
-        <MultiValueInput
-          priorValues={prRebound?.values}
-          count={20}
-          values={st.reboundValues ?? []}
-          onChange={(v) => save({ reboundValues: v })}
-        />
-        <p className="hint">강도(MPa)는 결과보고에 빈칸으로 출력됩니다 (사무실 기입).</p>
+        {rbOut > 0 && <p className="warn">반발경도: 전차 범위 밖 {rbOut}개 확인</p>}
       </div>
+
+      {seepSheet.isOpen && (
+        <Sheet
+          title="누수 상태"
+          footer={
+            <button className="ghost" onClick={seepSheet.close}>
+              완료
+            </button>
+          }
+        >
+          {SEEPAGE_CLASSES.map((c) => (
+            <button
+              key={c}
+              className={`choice${st.seepage === c ? ' on' : ''}`}
+              onClick={() => {
+                void save({ seepage: c as SeepageClass });
+                seepSheet.close();
+              }}
+            >
+              {SEEPAGE_LABELS[c]}
+              {prSeep === c ? <small> 전차</small> : null}
+            </button>
+          ))}
+        </Sheet>
+      )}
+      {blockSheet.isOpen && (
+        <WheelSheet
+          title="암괴크기"
+          names={['x', 'y', 'z']}
+          values={[block?.x ?? 0, block?.y ?? 0, block?.z ?? 0]}
+          prior={prSite?.blockSize ? [prSite.blockSize.x, prSite.blockSize.y, prSite.blockSize.z] : undefined}
+          onSave={(v) => {
+            saveBlock(v);
+            blockSheet.close();
+          }}
+        />
+      )}
+      {reboundSheet.isOpen && (
+        <NumberPad
+          title="반발경도 R"
+          count={20}
+          integer
+          values={st.reboundValues ?? []}
+          priorValues={prRebound?.values}
+          onChange={(v) => void save({ reboundValues: v })}
+          onClose={reboundSheet.close}
+          top={
+            <>
+              <div className="pad-opts">
+                <label>
+                  타격방향
+                  <select value={st.reboundAngle ?? 0} onChange={(e) => save({ reboundAngle: Number(e.target.value) })}>
+                    <option value={0}>수평 (0°)</option>
+                    <option value={-45}>아래 45°</option>
+                    <option value={-90}>아래 90°</option>
+                    <option value={45}>위 45°</option>
+                    <option value={90}>위 90°</option>
+                  </select>
+                </label>
+                <label>
+                  단위중량
+                  <input type="number" inputMode="decimal" placeholder="25 kN/㎥" defaultValue={st.rockDensity ?? ''} onChange={(e) => save({ rockDensity: e.target.value === '' ? undefined : Number(e.target.value) })} />
+                </label>
+              </div>
+              {prSum && (
+                <p className="pad-prior">
+                  전차 {prSum.section} {prSum.label} · {prSum.min ?? '-'}~{prSum.max ?? '-'} (평균 {prSum.avg ?? '-'}){prSum.cls ? ` · ${prSum.cls}` : ''}
+                </p>
+              )}
+            </>
+          }
+        />
+      )}
       </>
       )}
 
