@@ -185,3 +185,37 @@ describe.skipIf(!existsSync(REAL_OLD) || !existsSync(REAL))('간격·누수·암
     }
   });
 });
+
+describe('요약형 반발경도 표', () => {
+  it('단일구간과 구간 칸이 비어 있는 이어지는 줄을 읽고, 전차 점검·분석 줄은 뺀다', async () => {
+    const m = await import('./prior');
+    const r = m.parsePriorJson(
+      JSON.stringify({
+        facility: '시설물 A',
+        field_tests: [
+          {
+            분류: '암반 강도·평가',
+            '제목(표 앞 문단)': '<표 1.4-4> 암반의 절리면 압축강도 시험결과',
+            grid: [
+              ['구  분', '위치(L/H)', '반발경도(R0)', '추정강도(MPa)', '암판정'],
+              ['단일구간', '10m 비탈면 하단', '39~49 (43.0)', '49.8', '풍화암'],
+              ['', '10m 비탈면 하단', '37~49 (43.7)', '51.2', '풍화암'],
+              ['', '130m 비탈면 하단', '39~50 (44.3)', '78.5', '연암'],
+              ['전차 정밀안전점검', '', '16.1~39.0', '21.5~61.7', '풍화암'],
+              ['분 석', '1m 설명', '', '', ''],
+            ],
+          },
+        ],
+      }),
+      'c.json',
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(m.priorReboundSummaries(r.prior).map((x) => [x.section, x.pos, x.avg])).toEqual([
+      ['단일구간', 10, 43],
+      ['단일구간', 10, 43.7],
+      ['단일구간', 130, 44.3],
+    ]);
+    expect(m.matchPriorReboundSummaries(r.prior, { staValue: 10 })).toHaveLength(2);
+  });
+});

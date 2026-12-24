@@ -555,13 +555,16 @@ export interface PriorSoilGroup {
   cls: string;
 }
 
+/** 요약 표의 구간 이름 칸: "1구간" · "단일구간" */
+const SECTION_CELL = /^(\d+|단일)\s*구간/;
+
 /** 요약형 전차 토양경도 표: "3구간 | 344m~407m (3개소) | 최소 | 최대 | 평균 | 지반종류 | 분류" */
 export function priorSoilGroups(prior: PriorData | undefined): PriorSoilGroup[] {
   const out: PriorSoilGroup[] = [];
   for (const t of prior?.tests ?? []) {
     if (kindOfCategory(t.category) !== 'soil') continue;
     for (const row of t.grid) {
-      if (!/^\d+\s*구간/.test((row[0] ?? '').trim())) continue;
+      if (!SECTION_CELL.test((row[0] ?? '').trim())) continue;
       const rng = (row[1] ?? '').match(/(\d+(?:\.\d+)?)\s*m?\s*[~∼-]\s*(\d+(?:\.\d+)?)\s*m/);
       const cnt = (row[1] ?? '').match(/(\d+)\s*개소/);
       const n = (c: string) => {
@@ -601,12 +604,17 @@ export function priorReboundSummaries(prior: PriorData | undefined): PriorReboun
   const out: PriorReboundSummary[] = [];
   for (const t of prior?.tests ?? []) {
     if (kindOfCategory(t.category) !== 'rebound') continue;
+    // 구간 칸이 병합된 표는 둘째 줄부터 첫 칸이 비어 있다 — 바로 위 구간을 이어받는다. "전차 …"·"분 석" 줄에서 구간이 끝난다.
+    let section = '';
     for (const row of t.grid) {
-      if (!/^\d+\s*구간/.test((row[0] ?? '').trim())) continue;
+      const first = (row[0] ?? '').trim();
+      if (first) section = SECTION_CELL.test(first) ? first : '';
+      if (!section) continue;
       const pos = (row[1] ?? '').match(/(\d+(?:\.\d+)?)\s*m/);
       const r = (row[2] ?? '').match(/(\d+(?:\.\d+)?)\s*[~∼-]\s*(\d+(?:\.\d+)?)(?:\s*\((\d+(?:\.\d+)?)\))?/);
+      if (!first && !pos && !r) continue;
       out.push({
-        section: row[0].trim(),
+        section,
         label: (row[1] ?? '').trim(),
         pos: pos ? parseFloat(pos[1]) : undefined,
         min: r ? parseFloat(r[1]) : undefined,
@@ -620,9 +628,10 @@ export function priorReboundSummaries(prior: PriorData | undefined): PriorReboun
   return out;
 }
 
-export function matchPriorReboundSummary(prior: PriorData | undefined, st: { staValue?: number }): PriorReboundSummary | undefined {
-  if (st.staValue === undefined) return undefined;
-  return priorReboundSummaries(prior).find((r) => r.pos !== undefined && Math.abs(r.pos - st.staValue!) < 0.5);
+/** 같은 거리의 전차 요약 줄 전부 (한 위치를 여러 번 잰 표가 있다) */
+export function matchPriorReboundSummaries(prior: PriorData | undefined, st: { staValue?: number }): PriorReboundSummary[] {
+  if (st.staValue === undefined) return [];
+  return priorReboundSummaries(prior).filter((r) => r.pos !== undefined && Math.abs(r.pos - st.staValue!) < 0.5);
 }
 
 /** 금회 토양경도 점에 대응하는 전차 구간 요약: 거리가 구간 범위 안이거나 위치 글자에 구간 이름이 있을 때 */

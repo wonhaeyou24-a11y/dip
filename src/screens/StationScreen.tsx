@@ -6,7 +6,7 @@ import { NumberPad } from '../components/NumberPad';
 import { WheelSheet } from '../components/WheelSheet';
 import { SheetTile } from '../components/SheetTile';
 import { useGoParent, useOverlay } from '../lib/nav';
-import { compareOrientation, matchPriorRebound, matchPriorReboundSummary, matchPriorSet, priorDiscontinuityRecords, seepageFromText } from '../lib/prior';
+import { compareOrientation, matchPriorRebound, matchPriorReboundSummaries, matchPriorSet, priorDiscontinuityRecords, seepageFromText } from '../lib/prior';
 import { stationSteps } from '../lib/progress';
 import { MeasurePanel } from '../components/MeasurePanel';
 import { saveStationSets } from '../lib/stationSets';
@@ -100,8 +100,10 @@ export function StationScreen() {
   const siteLetter = (st.siteId.match(/SITE[-\s]*([A-Z0-9]+)/i)?.[1] ?? '').toUpperCase();
   const prSite = priorDiscontinuityRecords(facility?.prior).find((r) => r.site.toUpperCase() === siteLetter);
   const prSeep = seepageFromText(prSite?.seepage);
-  const prSum = matchPriorReboundSummary(facility?.prior, st);
-  const rbOut = prSum && prSum.min !== undefined && prSum.max !== undefined ? (st.reboundValues ?? []).filter((v) => Number.isFinite(v) && (v < prSum.min! || v > prSum.max!)).length : 0;
+  const prSums = matchPriorReboundSummaries(facility?.prior, st);
+  const prLo = Math.min(...prSums.map((r) => r.min ?? Infinity));
+  const prHi = Math.max(...prSums.map((r) => r.max ?? -Infinity));
+  const rbOut = prLo <= prHi ? (st.reboundValues ?? []).filter((v) => Number.isFinite(v) && (v < prLo || v > prHi)).length : 0;
 
   const num = (v: string): number | undefined => {
     const n = parseFloat(v);
@@ -345,11 +347,11 @@ export function StationScreen() {
                   <input type="number" inputMode="decimal" placeholder="25 kN/㎥" defaultValue={st.rockDensity ?? ''} onChange={(e) => save({ rockDensity: e.target.value === '' ? undefined : Number(e.target.value) })} />
                 </label>
               </div>
-              {prSum && (
-                <p className="pad-prior">
-                  전차 {prSum.section} {prSum.label} · {prSum.min ?? '-'}~{prSum.max ?? '-'} (평균 {prSum.avg ?? '-'}){prSum.cls ? ` · ${prSum.cls}` : ''}
+              {prSums.map((p, i) => (
+                <p className="pad-prior" key={i}>
+                  전차 {p.section} {p.label} · {p.min ?? '-'}~{p.max ?? '-'} (평균 {p.avg ?? '-'}){p.cls ? ` · ${p.cls}` : ''}
                 </p>
-              )}
+              ))}
             </>
           }
         />
